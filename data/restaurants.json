@@ -4,7 +4,7 @@
   "windowStart": "2026-12-01",
   "latestInspectionDate": "2026-12-29",
   "filename": "data/restaurants.json",
-  "source": "NYC DOHMH · Chicago CDPH · King County PH · NY State DOH",
+  "source": "NYC DOHMH · King County PH · NY State DOH",
   "totalRestaurants": 1224,
   "totalCitations": 2284,
   "regionCounts": {
