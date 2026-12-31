@@ -330,7 +330,14 @@ export function normalizeRows(rows) {
   );
 }
 
-export function buildSnapshotSummary(records, date, source, windowStart = null, recordDate = null) {
+export function buildSnapshotSummary(
+  records,
+  date,
+  source,
+  windowStart = null,
+  recordDate = null,
+  filename = 'data/latest.json'
+) {
   const boroughCounts = {
     Manhattan: 0,
     Brooklyn: 0,
@@ -367,7 +374,7 @@ export function buildSnapshotSummary(records, date, source, windowStart = null, 
     recordDate: recordDate || date,
     windowStart: windowStart || earliestInspectionDate || date,
     latestInspectionDate: latestInspectionDate || date,
-    filename: `data/inspections/${date}.json`,
+    filename,
     source,
     totalRestaurants: records.length,
     totalCitations,
@@ -375,6 +382,67 @@ export function buildSnapshotSummary(records, date, source, windowStart = null, 
     categoryCounts,
     records,
   };
+}
+
+export function mergeRestaurantRecords(existingRecords, incomingRecords) {
+  const mergedMap = new Map();
+
+  for (const rec of existingRecords) {
+    mergedMap.set(rec.camis, {
+      ...rec,
+      violations: [...(rec.violations || [])],
+    });
+  }
+
+  for (const inc of incomingRecords) {
+    const prev = mergedMap.get(inc.camis);
+    if (!prev) {
+      mergedMap.set(inc.camis, {
+        ...inc,
+        violations: [...(inc.violations || [])],
+      });
+      continue;
+    }
+
+    // Deduplicate violations by (inspectionDate + code + inspectionType)
+    const violMap = new Map();
+    for (const v of [...prev.violations, ...(inc.violations || [])]) {
+      const key = `${v.inspectionDate}|${v.code}|${v.inspectionType || ''}`;
+      violMap.set(key, v);
+    }
+
+    const combinedViolations = Array.from(violMap.values()).sort((a, b) =>
+      b.inspectionDate.localeCompare(a.inspectionDate)
+    );
+
+    const latestDate = combinedViolations[0]?.inspectionDate || inc.latestInspectionDate;
+    const latestDayViols = combinedViolations.filter(
+      (v) => v.inspectionDate === latestDate
+    );
+    const primary =
+      latestDayViols.find((v) => v.criticalFlag === 'Critical') || latestDayViols[0];
+    const latestScore =
+      latestDayViols.find((v) => v.score !== null)?.score ?? inc.latestScore;
+    const latestGrade =
+      latestDayViols.find((v) => v.grade)?.grade ?? inc.latestGrade;
+
+    mergedMap.set(inc.camis, {
+      ...prev,
+      ...inc,
+      latestInspectionDate: latestDate,
+      latestScore,
+      latestGrade,
+      primaryCategory: primary?.category || inc.primaryCategory,
+      violationCount: combinedViolations.length,
+      criticalCount: combinedViolations.filter((v) => v.criticalFlag === 'Critical')
+        .length,
+      violations: combinedViolations,
+    });
+  }
+
+  return Array.from(mergedMap.values()).sort((a, b) =>
+    b.latestInspectionDate.localeCompare(a.latestInspectionDate)
+  );
 }
 
 export async function collectNycInspections(daysBack = 30) {
@@ -421,7 +489,8 @@ export async function collectNycInspections(daysBack = 30) {
       today,
       'NYC Open Data (DOHMH 43nn-pn8j)',
       start,
-      recordDate
+      recordDate,
+      'data/latest.json'
     );
   } catch (err) {
     console.warn(
@@ -433,7 +502,8 @@ export async function collectNycInspections(daysBack = 30) {
       '2026-12-28',
       'Cached NYC DOHMH Snapshot (Offline Fallback)',
       '2026-12-28',
-      '2026-12-30'
+      '2026-12-30',
+      'data/latest.json'
     );
   }
 }
@@ -465,8 +535,6 @@ export async function fetchRestaurantHistoryByCamis(camis) {
   if (normalized.length === 0) return null;
 
   const record = normalized[0];
-
-  // Count total DOHMH violations (including non-pest) on the restaurant's latest inspection date
   const latestRows = rows.filter(
     (r) => formatIsoDate(r.inspection_date) === record.latestInspectionDate
   );
@@ -480,12 +548,42 @@ const isDirectRun =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isDirectRun) {
-  const snapshot = await collectNycInspections(30);
-  const outDir = path.resolve(process.cwd(), 'data', 'inspections');
-  await fs.mkdir(outDir, { recursive: true });
-  const outFile = path.join(outDir, `${snapshot.date}.json`);
-  await fs.writeFile(outFile, JSON.stringify(snapshot, null, 2), 'utf8');
+  const latestSnapshot = await collectNycInspections(30);
+  const dataDir = path.resolve(process.cwd(), 'data');
+  await fs.mkdir(dataDir, { recursive: true });
+
+  // 1. Overwrite data/latest.json with rolling 30-day snapshot
+  const latestPath = path.join(dataDir, 'latest.json');
+  await fs.writeFile(latestPath, JSON.stringify(latestSnapshot, null, 2), 'utf8');
+
+  // 2. Merge into permanent SEO master index data/restaurants.json
+  const masterPath = path.join(dataDir, 'restaurants.json');
+  let existingMasterRecords = [];
+  try {
+    const rawMaster = await fs.readFile(masterPath, 'utf8');
+    const parsedMaster = JSON.parse(rawMaster);
+    if (Array.isArray(parsedMaster.records)) {
+      existingMasterRecords = parsedMaster.records;
+    }
+  } catch {
+    existingMasterRecords = [];
+  }
+
+  const mergedRecords = mergeRestaurantRecords(
+    existingMasterRecords,
+    latestSnapshot.records
+  );
+  const masterSnapshot = buildSnapshotSummary(
+    mergedRecords,
+    latestSnapshot.date,
+    latestSnapshot.source,
+    null,
+    latestSnapshot.recordDate,
+    'data/restaurants.json'
+  );
+  await fs.writeFile(masterPath, JSON.stringify(masterSnapshot, null, 2), 'utf8');
+
   console.log(
-    `Saved ${snapshot.totalRestaurants} restaurants (${snapshot.totalCitations} citations) to ${outFile}`
+    `Updated data/latest.json (${latestSnapshot.totalRestaurants} recent) and data/restaurants.json (${masterSnapshot.totalRestaurants} total indexed restaurants)`
   );
 }

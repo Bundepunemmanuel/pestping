@@ -4,8 +4,8 @@ A free public website that tracks New York City restaurants recently cited by he
 
 ## How It Works
 
-1. **Nightly Collection**: Every night, `scripts/collect.js` queries NYC Open Data (DOHMH Restaurant Inspection Results, dataset `43nn-pn8j`) for pest- and vermin-related violation codes (`04K` Rats, `04L` Mice, `04M` Roaches, `04N` Flies, `04O` Live Animals, `08A` Vermin Harborage, `08B` Pest-Prone Garbage, `08C` Improper Pesticides) and saves daily JSON snapshots under `data/inspections/YYYY-MM-DD.json`.
-2. **Search-Indexed Restaurant Pages**: Each cited establishment gets a dedicated, fast-loading URL (`/restaurant/<slug>`) with structured `Schema.org/Restaurant` JSON-LD, OpenGraph/Twitter tags, and a dynamically generated `/sitemap.xml` and `/robots.txt` for Google Search indexing.
+1. **Nightly Collection**: Every night, `scripts/collect.js` queries NYC Open Data (DOHMH Restaurant Inspection Results, dataset `43nn-pn8j`) for pest- and vermin-related violation codes (`04K` Rats, `04L` Mice, `04M` Roaches, `04N` Flies, `04O` Live Animals, `08A` Vermin Harborage, `08B` Pest-Prone Garbage, `08C` Improper Pesticides). It overwrites `data/latest.json` (last 30 days) and merges new citations into the permanent SEO master index `data/restaurants.json`.
+2. **Search-Indexed Restaurant Pages**: Each cited establishment gets a permanent, fast-loading URL (`/restaurant/<slug>`) backed by `data/restaurants.json`, with structured `Schema.org/Restaurant` JSON-LD, OpenGraph/Twitter tags, and a dynamically generated `/sitemap.xml` and `/robots.txt` for Google Search indexing.
 3. **100% Free Public Access**: Visitors can search by restaurant name, street, ZIP code, borough, or pest type without logins, paywalls, or subscriptions.
 
 ## Running Locally
@@ -23,7 +23,7 @@ npm run collect
 
 ### Automated Daily GitHub Action
 
-`.github/workflows/collect-daily.yml` runs every day at `11:30 UTC` (6:30 AM EST, after NYC DOHMH updates `43nn-pn8j`) and can also be triggered manually via **Actions -> Collect Daily NYC Pest Inspections -> Run workflow**. It runs `node scripts/collect.js` and commits updated JSON snapshots to `data/inspections/YYYY-MM-DD.json`.
+`.github/workflows/collect-daily.yml` runs every day at `11:30 UTC` (6:30 AM EST, after NYC DOHMH updates `43nn-pn8j`) and can also be triggered manually via **Actions -> Collect Daily NYC Pest Inspections -> Run workflow**. It runs `node scripts/collect.js` and commits updated `data/latest.json` and `data/restaurants.json` files without creating duplicate daily snapshots.
 
 ---
 

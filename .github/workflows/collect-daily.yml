@@ -26,14 +26,14 @@ jobs:
           NYC_OPEN_DATA_APP_TOKEN: ${{ secrets.NYC_OPEN_DATA_APP_TOKEN }}
         run: node scripts/collect.js
 
-      - name: Commit and push daily snapshot
+      - name: Commit and push updated data index
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/inspections/
+          git add data/latest.json data/restaurants.json
           if git diff --staged --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "chore: update NYC pest inspection snapshot ($(date -u +%Y-%m-%d))"
+            git commit -m "chore: update NYC pest inspection index ($(date -u +%Y-%m-%d))"
             git push
           fi

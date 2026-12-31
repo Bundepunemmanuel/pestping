@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="index, follow" />
     <title>PestPing — NYC Restaurant Pest Inspection Directory</title>
     <meta
       name="description"
@@ -55,43 +56,47 @@
   <body>
     <header class="site-header">
       <div class="container header-inner">
-        <button type="button" class="brand-btn" data-nav="directory">PestPing</button>
+        <a href="/" class="brand-btn" data-nav="directory">PestPing</a>
 
         <nav class="main-nav" aria-label="Primary navigation">
-          <button type="button" class="nav-link active" data-nav="directory">
+          <a href="/" class="nav-link active" data-nav="directory">
             Citations
-          </button>
-          <button type="button" class="nav-link" data-nav="boroughs">
+          </a>
+          <a href="/boroughs" class="nav-link" data-nav="boroughs">
             Boroughs
-          </button>
-          <button type="button" class="nav-link" data-nav="archive">
-            Nightly Archive
-          </button>
+          </a>
+          <a href="/nyc-grading-guide" class="nav-link" data-nav="guide">
+            Grading Guide
+          </a>
+          <a href="/archive" class="nav-link" data-nav="archive">
+            Data Exports
+          </a>
         </nav>
 
         <div class="header-cta">
           <button type="button" id="header-sync-btn" class="btn-primary">
-            Sync NYC Records
+            Refresh NYC Data
           </button>
         </div>
       </div>
 
       <nav class="mobile-nav" aria-label="Mobile navigation">
-        <button type="button" class="mobile-nav-link active" data-nav="directory">
+        <a href="/" class="mobile-nav-link active" data-nav="directory">
           Citations
-        </button>
-        <button type="button" class="mobile-nav-link" data-nav="boroughs">
+        </a>
+        <a href="/boroughs" class="mobile-nav-link" data-nav="boroughs">
           Boroughs
-        </button>
-        <button type="button" class="mobile-nav-link" data-nav="archive">
-          Nightly Archive
-        </button>
+        </a>
+        <a href="/nyc-grading-guide" class="mobile-nav-link" data-nav="guide">
+          Grading Guide
+        </a>
+        <a href="/archive" class="mobile-nav-link" data-nav="archive">
+          Data Exports
+        </a>
       </nav>
     </header>
 
-    <main id="app-main" class="container main-content">
-      <div class="loading-box">Loading NYC restaurant inspection records...</div>
-    </main>
+    <main id="app-main" class="container main-content"><!--SSR_CONTENT--></main>
 
     <footer class="site-footer">
       <div class="container footer-inner">
@@ -100,12 +105,11 @@
           43nn-pn8j).
         </p>
         <div class="footer-links">
-          <button type="button" data-nav="directory">Citations</button>
-          <button type="button" data-nav="boroughs">Boroughs</button>
-          <button type="button" data-nav="archive">Nightly Archive</button>
-          <a href="/sitemap.xml" style="color: inherit; text-decoration: none;">
-            Sitemap
-          </a>
+          <a href="/" data-nav="directory">Citations</a>
+          <a href="/boroughs" data-nav="boroughs">Boroughs</a>
+          <a href="/nyc-grading-guide" data-nav="guide">Grading Guide</a>
+          <a href="/archive" data-nav="archive">Data Exports</a>
+          <a href="/sitemap.xml">Sitemap</a>
         </div>
       </div>
     </footer>

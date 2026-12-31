@@ -6,36 +6,95 @@ import {
   buildSnapshotSummary,
   collectNycInspections,
   fetchRestaurantHistoryByCamis,
+  mergeRestaurantRecords,
 } from './scripts/collect.js';
+import {
+  BOROUGH_SLUGS,
+  FIVE_BOROUGHS,
+  boroughToSlug,
+  buildRestaurantSeo,
+  escapeHtml,
+  renderArchiveHtml,
+  renderBoroughsHtml,
+  renderDetailHtml,
+  renderDirectoryHtml,
+  renderGuideHtml,
+  renderNotFoundHtml,
+} from './shared/views.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const SHARED_DIR = path.join(__dirname, 'shared');
+const DATA_DIR = path.join(__dirname, 'data');
 
-let cachedSnapshot = null;
+let cachedLatestSnapshot = null;
+let cachedMasterSnapshot = null;
 let lastSyncAt = 0;
 let indexHtmlTemplate = null;
 const restaurantHistoryCache = new Map();
 
-async function getSnapshot(forceRefresh = false) {
-  const now = Date.now();
-  if (!forceRefresh && cachedSnapshot && now - lastSyncAt < 1000 * 60 * 15) {
-    return cachedSnapshot;
+async function readJsonSafe(filePath) {
+  try {
+    const raw = await fs.readFile(filePath, 'utf8');
+    return JSON.parse(raw);
+  } catch {
+    return null;
   }
-  cachedSnapshot = await collectNycInspections(30);
+}
+
+async function getSnapshots(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && cachedLatestSnapshot && now - lastSyncAt < 1000 * 60 * 15) {
+    return {
+      latest: cachedLatestSnapshot,
+      master: cachedMasterSnapshot || cachedLatestSnapshot,
+    };
+  }
+
+  let latest = null;
+  if (!forceRefresh) {
+    const diskLatest = await readJsonSafe(path.join(DATA_DIR, 'latest.json'));
+    if (diskLatest && Array.isArray(diskLatest.records) && diskLatest.records.length > 0) {
+      latest = diskLatest;
+    }
+  }
+
+  if (!latest) {
+    latest = await collectNycInspections(30);
+  }
+
+  const diskMaster = await readJsonSafe(path.join(DATA_DIR, 'restaurants.json'));
+  const existingMasterRecords = Array.isArray(diskMaster?.records)
+    ? diskMaster.records
+    : [];
+
+  const mergedRecords = mergeRestaurantRecords(existingMasterRecords, latest.records);
+  const master = buildSnapshotSummary(
+    mergedRecords,
+    latest.date,
+    latest.source,
+    null,
+    latest.recordDate,
+    'data/restaurants.json'
+  );
+
+  cachedLatestSnapshot = latest;
+  cachedMasterSnapshot = master;
   lastSyncAt = now;
-  return cachedSnapshot;
+
+  return { latest, master };
 }
 
 async function getFullRestaurantRecord(slugOrCamis) {
-  const snapshot = await getSnapshot(false);
-  const fromSnap = snapshot.records.find(
-    (r) => r.slug === slugOrCamis || r.camis === slugOrCamis
-  );
+  const { latest, master } = await getSnapshots(false);
+  const fromLocal =
+    master.records.find((r) => r.slug === slugOrCamis || r.camis === slugOrCamis) ||
+    latest.records.find((r) => r.slug === slugOrCamis || r.camis === slugOrCamis);
 
-  const camisMatch = fromSnap?.camis || slugOrCamis.match(/(\d{6,10})$/)?.[1];
-  if (!camisMatch) return fromSnap || null;
+  const camisMatch = fromLocal?.camis || slugOrCamis.match(/(\d{6,10})$/)?.[1];
+  if (!camisMatch) return fromLocal || null;
 
   const cached = restaurantHistoryCache.get(camisMatch);
   if (cached && Date.now() - cached.ts < 1000 * 60 * 30) {
@@ -58,7 +117,7 @@ async function getFullRestaurantRecord(slugOrCamis) {
     );
   }
 
-  return fromSnap || null;
+  return fromLocal || null;
 }
 
 async function getIndexTemplate() {
@@ -66,14 +125,6 @@ async function getIndexTemplate() {
     indexHtmlTemplate = await fs.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   }
   return indexHtmlTemplate;
-}
-
-function escapeHtmlAttr(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function getBaseUrl(req) {
@@ -85,33 +136,11 @@ function getBaseUrl(req) {
   return `${proto}://${host}`;
 }
 
-async function buildRealDailyArchive(current) {
-  const byDate = new Map();
-
-  // 1. Load any real snapshots saved on disk by scripts/collect.js or GitHub Actions
-  const archiveDir = path.join(__dirname, 'data', 'inspections');
-  try {
-    const files = await fs.readdir(archiveDir);
-    for (const file of files) {
-      if (!file.endsWith('.json')) continue;
-      try {
-        const raw = await fs.readFile(path.join(archiveDir, file), 'utf8');
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.date && Array.isArray(parsed.records)) {
-          byDate.set(parsed.date, parsed);
-        }
-      } catch {
-        // Skip malformed file
-      }
-    }
-  } catch {
-    // Directory may not exist yet before first collect run
-  }
-
-  // 2. Also group the live 30-day dataset by actual DOHMH inspection_date
+function buildArchiveList(latest, master) {
+  const list = [master, latest];
   const byInspectionDate = new Map();
 
-  for (const rec of current.records) {
+  for (const rec of master.records) {
     const dateMap = new Map();
     for (const v of rec.violations) {
       if (!dateMap.has(v.inspectionDate)) {
@@ -140,22 +169,87 @@ async function buildRealDailyArchive(current) {
     }
   }
 
-  for (const [inspDate, recs] of byInspectionDate.entries()) {
-    if (!byDate.has(inspDate)) {
-      byDate.set(
+  const dailySnapshots = Array.from(byInspectionDate.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 14)
+    .map(([inspDate, recs]) =>
+      buildSnapshotSummary(
+        recs,
         inspDate,
-        buildSnapshotSummary(recs, inspDate, current.source, inspDate, current.recordDate)
-      );
-    }
-  }
+        master.source,
+        inspDate,
+        master.recordDate,
+        `inspection-date/${inspDate}.json`
+      )
+    );
 
-  return Array.from(byDate.values())
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 20);
+  return [...list, ...dailySnapshots];
+}
+
+async function renderPageShell({
+  title,
+  description,
+  canonicalUrl,
+  robots = 'index, follow',
+  jsonLd,
+  ssrHtml,
+}) {
+  const template = await getIndexTemplate();
+  return template
+    .replace(
+      /<meta\s+name="robots"\s+content="[\s\S]*?"\s*\/>/i,
+      `<meta name="robots" content="${escapeHtml(robots)}" />`
+    )
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`)
+    .replace(
+      /<meta\s+name="description"\s+content="[\s\S]*?"\s*\/>/i,
+      `<meta name="description" content="${escapeHtml(description)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"\s+content="[\s\S]*?"\s*\/>/i,
+      `<meta property="og:title" content="${escapeHtml(title)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[\s\S]*?"\s*\/>/i,
+      `<meta property="og:description" content="${escapeHtml(description)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"\s+content="[\s\S]*?"\s*\/>/i,
+      `<meta name="twitter:title" content="${escapeHtml(title)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"\s+content="[\s\S]*?"\s*\/>/i,
+      `<meta name="twitter:description" content="${escapeHtml(description)}" />`
+    )
+    .replace(
+      /<link\s+rel="canonical"\s+href="[\s\S]*?"\s*\/>/i,
+      `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:url"\s+content="[\s\S]*?"\s*\/>/i,
+      `<meta property="og:url" content="${escapeHtml(canonicalUrl)}" />`
+    )
+    .replace(
+      /<script id="structured-data" type="application\/ld\+json">[\s\S]*?<\/script>/i,
+      `<script id="structured-data" type="application/ld+json">${JSON.stringify(
+        jsonLd
+      )}</script>`
+    )
+    .replace('<!--SSR_CONTENT-->', ssrHtml);
 }
 
 const app = express();
 app.use(express.json());
+
+// Canonical trailing-slash normalization (prevents duplicate URLs)
+app.use((req, res, next) => {
+  if (req.method === 'GET' && req.path.length > 1 && req.path.endsWith('/')) {
+    const cleanPath = req.path.replace(/\/+$/, '');
+    const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+    return res.redirect(301, `${cleanPath}${qs}`);
+  }
+  return next();
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'pestping', stack: 'html-js' });
@@ -163,13 +257,13 @@ app.get('/api/health', (_req, res) => {
 
 app.get('/api/inspections', async (req, res) => {
   const forceRefresh = req.query.refresh === '1';
-  const snapshot = await getSnapshot(forceRefresh);
-  res.json(snapshot);
+  const { latest, master } = await getSnapshots(forceRefresh);
+  res.json({ latest, totalIndexed: master.totalRestaurants });
 });
 
 app.get('/api/archive', async (_req, res) => {
-  const current = await getSnapshot(false);
-  res.json({ snapshots: await buildRealDailyArchive(current) });
+  const { latest, master } = await getSnapshots(false);
+  res.json({ snapshots: buildArchiveList(latest, master) });
 });
 
 app.get('/api/restaurants/:slug', async (req, res) => {
@@ -182,29 +276,48 @@ app.get('/api/restaurants/:slug', async (req, res) => {
 
 app.get('/robots.txt', (req, res) => {
   const baseUrl = getBaseUrl(req);
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`);
+  res
+    .type('text/plain')
+    .send(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${baseUrl}/sitemap.xml\n`);
 });
 
 app.get('/sitemap.xml', async (req, res) => {
   const baseUrl = getBaseUrl(req);
-  const snapshot = await getSnapshot(false);
+  const { master } = await getSnapshots(false);
 
   const staticUrls = [
-    { loc: `${baseUrl}/`, lastmod: snapshot.latestInspectionDate || snapshot.date, priority: '1.0' },
-    { loc: `${baseUrl}/boroughs`, lastmod: snapshot.latestInspectionDate || snapshot.date, priority: '0.8' },
-    { loc: `${baseUrl}/archive`, lastmod: snapshot.latestInspectionDate || snapshot.date, priority: '0.6' },
+    {
+      loc: `${baseUrl}/`,
+      lastmod: master.latestInspectionDate || master.date,
+      priority: '1.0',
+    },
+    {
+      loc: `${baseUrl}/boroughs`,
+      lastmod: master.latestInspectionDate || master.date,
+      priority: '0.8',
+    },
+    {
+      loc: `${baseUrl}/nyc-grading-guide`,
+      lastmod: master.latestInspectionDate || master.date,
+      priority: '0.8',
+    },
+    ...FIVE_BOROUGHS.map((boro) => ({
+      loc: `${baseUrl}/borough/${boroughToSlug(boro)}`,
+      lastmod: master.latestInspectionDate || master.date,
+      priority: '0.85',
+    })),
   ];
 
-  const restaurantUrls = snapshot.records.map((r) => ({
+  const restaurantUrls = master.records.map((r) => ({
     loc: `${baseUrl}/restaurant/${encodeURIComponent(r.slug)}`,
-    lastmod: r.latestInspectionDate || snapshot.date,
+    lastmod: r.latestInspectionDate || master.date,
     priority: '0.9',
   }));
 
   const xmlEntries = [...staticUrls, ...restaurantUrls]
     .map(
       (entry) =>
-        `  <url>\n    <loc>${escapeHtmlAttr(entry.loc)}</loc>\n    <lastmod>${escapeHtmlAttr(
+        `  <url>\n    <loc>${escapeHtml(entry.loc)}</loc>\n    <lastmod>${escapeHtml(
           entry.lastmod
         )}</lastmod>\n    <priority>${entry.priority}</priority>\n  </url>`
     )
@@ -217,107 +330,189 @@ app.get('/sitemap.xml', async (req, res) => {
     );
 });
 
+app.use('/shared', express.static(SHARED_DIR));
 app.use(express.static(PUBLIC_DIR, { index: false }));
 
+app.get('/', async (req, res) => {
+  const { latest } = await getSnapshots(false);
+  const baseUrl = getBaseUrl(req);
+  const title = 'PestPing — NYC Restaurant Pest Inspection Directory';
+  const description =
+    'Search New York City restaurants recently cited for rats, mice, roaches, flies, or vermin harborage using free daily NYC DOHMH inspection records.';
+
+  const html = await renderPageShell({
+    title,
+    description,
+    canonicalUrl: `${baseUrl}/`,
+    robots: 'index, follow',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: 'PestPing',
+      applicationCategory: 'ReferenceApplication',
+      operatingSystem: 'All',
+      description,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    },
+    ssrHtml: renderDirectoryHtml(latest),
+  });
+  res.type('html').send(html);
+});
+
+app.get('/boroughs', async (req, res) => {
+  const { latest } = await getSnapshots(false);
+  const baseUrl = getBaseUrl(req);
+  const title = 'NYC Restaurant Pest Citations by Borough — PestPing';
+  const description =
+    'Compare NYC restaurant pest citations across Manhattan, Brooklyn, Queens, Bronx, and Staten Island from the last 30 days of public DOHMH inspection records.';
+
+  const html = await renderPageShell({
+    title,
+    description,
+    canonicalUrl: `${baseUrl}/boroughs`,
+    robots: 'index, follow',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: title,
+      description,
+      url: `${baseUrl}/boroughs`,
+    },
+    ssrHtml: renderBoroughsHtml(latest),
+  });
+  res.type('html').send(html);
+});
+
+app.get('/nyc-grading-guide', async (req, res) => {
+  const baseUrl = getBaseUrl(req);
+  const title = 'NYC Restaurant Grading & Pest Violation Guide — PestPing';
+  const description =
+    'Reference guide to NYC DOHMH restaurant letter grades (A, B, C, Z, P), inspection point totals, and pest violation codes 04K through 08C.';
+
+  const html = await renderPageShell({
+    title,
+    description,
+    canonicalUrl: `${baseUrl}/nyc-grading-guide`,
+    robots: 'index, follow',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: title,
+      description,
+      url: `${baseUrl}/nyc-grading-guide`,
+    },
+    ssrHtml: renderGuideHtml(),
+  });
+  res.type('html').send(html);
+});
+
+app.get('/borough/:slug', async (req, res) => {
+  const boro = BOROUGH_SLUGS[req.params.slug.toLowerCase()];
+  const baseUrl = getBaseUrl(req);
+
+  if (!boro) {
+    const html = await renderPageShell({
+      title: 'Borough Not Found — PestPing',
+      description: 'Requested NYC borough page was not found.',
+      canonicalUrl: `${baseUrl}${req.path}`,
+      robots: 'noindex, nofollow',
+      jsonLd: {},
+      ssrHtml: renderNotFoundHtml(req.path),
+    });
+    return res.status(404).type('html').send(html);
+  }
+
+  if (req.params.slug !== boroughToSlug(boro)) {
+    return res.redirect(301, `/borough/${boroughToSlug(boro)}`);
+  }
+
+  const { latest } = await getSnapshots(false);
+  const boroCount = latest.records.filter((r) => r.boro === boro).length;
+  const title = `${boro} Restaurant Pest Citations (${boroCount} Cited) — PestPing`;
+  const description = `Browse ${boroCount} restaurants in ${boro}, NY recently cited by NYC DOHMH inspectors for rats, mice, roaches, flies, or vermin harborage.`;
+
+  const html = await renderPageShell({
+    title,
+    description,
+    canonicalUrl: `${baseUrl}/borough/${boroughToSlug(boro)}`,
+    robots: 'index, follow',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: title,
+      description,
+      url: `${baseUrl}/borough/${boroughToSlug(boro)}`,
+    },
+    ssrHtml: renderDirectoryHtml(latest, {
+      selectedBorough: boro,
+      headingOverride: `${boro} Restaurant Pest Citations`,
+      subtitleOverride: `Public NYC DOHMH inspection records for ${boro} restaurants cited in the last 30 days for pest or vermin violations.`,
+    }),
+  });
+  return res.type('html').send(html);
+});
+
 app.get('/restaurant/:slug', async (req, res) => {
-  const template = await getIndexTemplate();
   const record = await getFullRestaurantRecord(req.params.slug);
   const baseUrl = getBaseUrl(req);
 
   if (!record) {
-    return res.status(404).type('html').send(template);
+    const html = await renderPageShell({
+      title: 'Restaurant Record Not Found — PestPing',
+      description: 'Requested NYC restaurant inspection record was not found.',
+      canonicalUrl: `${baseUrl}${req.path}`,
+      robots: 'noindex, nofollow',
+      jsonLd: {},
+      ssrHtml: renderNotFoundHtml(req.path),
+    });
+    return res.status(404).type('html').send(html);
   }
 
-  const pageTitle = `${record.dba} (${record.boro}) Pest Inspection Record — PestPing`;
-  const pageDesc = `${record.dba} at ${record.building} ${record.street}, ${record.boro} NY ${record.zipcode} was cited on ${record.latestInspectionDate} for ${record.primaryCategory.toLowerCase()} violations. View official NYC DOHMH inspection details.`;
-  const canonicalUrl = `${baseUrl}/restaurant/${encodeURIComponent(record.slug)}`;
+  // Enforce a single canonical URL per restaurant (prevents duplicate /restaurant/<camis> pages)
+  if (req.params.slug !== record.slug) {
+    return res.redirect(301, `/restaurant/${encodeURIComponent(record.slug)}`);
+  }
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Restaurant',
-    name: record.dba,
-    servesCuisine: record.cuisineDescription,
-    telephone: record.phone,
-    url: canonicalUrl,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: `${record.building} ${record.street}`.trim(),
-      addressLocality: record.boro,
-      addressRegion: 'NY',
-      postalCode: record.zipcode,
-      addressCountry: 'US',
-    },
-    identifier: `NYC-DOHMH-${record.camis}`,
-  };
-
-  const noscriptSummary = `<noscript><section style="max-width:760px;margin:24px auto;padding:24px;font-family:sans-serif;"><h1>${escapeHtmlAttr(
-    record.dba
-  )}</h1><p>${escapeHtmlAttr(pageDesc)}</p><ul>${record.violations
-    .map(
-      (v) =>
-        `<li><strong>Code ${escapeHtmlAttr(v.code)} (${escapeHtmlAttr(
-          v.category
-        )})</strong> — ${escapeHtmlAttr(v.inspectionDate)}: ${escapeHtmlAttr(
-          v.description
-        )}</li>`
-    )
-    .join('')}</ul></section></noscript>`;
-
-  const html = template
-    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtmlAttr(pageTitle)}</title>`)
-    .replace(
-      /<meta\s+name="description"\s+content="[\s\S]*?"\s*\/>/i,
-      `<meta name="description" content="${escapeHtmlAttr(pageDesc)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[\s\S]*?"\s*\/>/i,
-      `<meta property="og:title" content="${escapeHtmlAttr(pageTitle)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[\s\S]*?"\s*\/>/i,
-      `<meta property="og:description" content="${escapeHtmlAttr(pageDesc)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[\s\S]*?"\s*\/>/i,
-      `<meta name="twitter:title" content="${escapeHtmlAttr(pageTitle)}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[\s\S]*?"\s*\/>/i,
-      `<meta name="twitter:description" content="${escapeHtmlAttr(pageDesc)}" />`
-    )
-    .replace(
-      /<link\s+rel="canonical"\s+href="[\s\S]*?"\s*\/>/i,
-      `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[\s\S]*?"\s*\/>/i,
-      `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`
-    )
-    .replace(
-      /<script id="structured-data" type="application\/ld\+json">[\s\S]*?<\/script>/i,
-      `<script id="structured-data" type="application/ld+json">${JSON.stringify(
-        jsonLd
-      )}</script>`
-    )
-    .replace('</body>', `${noscriptSummary}</body>`);
-
+  const { master } = await getSnapshots(false);
+  const seo = buildRestaurantSeo(record, baseUrl);
+  const html = await renderPageShell({
+    title: seo.title,
+    description: seo.desc,
+    canonicalUrl: seo.canonicalUrl,
+    robots: 'index, follow',
+    jsonLd: seo.jsonLd,
+    ssrHtml: renderDetailHtml(record, master.records, false),
+  });
   return res.type('html').send(html);
 });
 
-app.get('/{*splat}', async (req, res) => {
-  const template = await getIndexTemplate();
+app.get('/archive', async (req, res) => {
+  const { latest, master } = await getSnapshots(false);
   const baseUrl = getBaseUrl(req);
-  const canonicalUrl = `${baseUrl}${req.path === '/' ? '/' : req.path}`;
-  const html = template
-    .replace(
-      /<link\s+rel="canonical"\s+href="[\s\S]*?"\s*\/>/i,
-      `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[\s\S]*?"\s*\/>/i,
-      `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`
-    );
+  const list = buildArchiveList(latest, master);
+
+  const html = await renderPageShell({
+    title: 'Public JSON Data Exports — PestPing',
+    description: 'Download NYC DOHMH pest inspection datasets in JSON format.',
+    canonicalUrl: `${baseUrl}/archive`,
+    robots: 'noindex, follow',
+    jsonLd: {},
+    ssrHtml: renderArchiveHtml(list, 'data/restaurants.json'),
+  });
   res.type('html').send(html);
+});
+
+app.use(async (req, res) => {
+  const baseUrl = getBaseUrl(req);
+  const html = await renderPageShell({
+    title: 'Page Not Found — PestPing',
+    description: 'The requested page does not exist on PestPing.',
+    canonicalUrl: `${baseUrl}${req.path}`,
+    robots: 'noindex, nofollow',
+    jsonLd: {},
+    ssrHtml: renderNotFoundHtml(req.path),
+  });
+  res.status(404).type('html').send(html);
 });
 
 app.listen(PORT, HOST, () => {
