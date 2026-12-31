@@ -21,6 +21,8 @@ export const REGIONS = {
     state: 'NY',
     agency: 'NYC DOHMH (43nn-pn8j)',
     gradeLabel: 'DOHMH Score & Grade',
+    datasetUrl:
+      'https://data.cityofnewyork.us/Health/DOHMH-New-York-City-Restaurant-Inspection-Results/43nn-pn8j',
   },
   chicago: {
     id: 'chicago',
@@ -29,6 +31,8 @@ export const REGIONS = {
     state: 'IL',
     agency: 'Chicago CDPH (4ijn-s7e5)',
     gradeLabel: 'CDPH Inspection Result',
+    datasetUrl:
+      'https://data.cityofchicago.org/Health-Human-Services/Food-Inspections/4ijn-s7e5',
   },
   seattle: {
     id: 'seattle',
@@ -37,6 +41,8 @@ export const REGIONS = {
     state: 'WA',
     agency: 'King County PH (r878-4sxa)',
     gradeLabel: 'King County Score & Rating',
+    datasetUrl:
+      'https://data.kingcounty.gov/Health-Wellness/Food-Establishment-Inspection-Data/r878-4sxa',
   },
   'ny-state': {
     id: 'ny-state',
@@ -45,6 +51,8 @@ export const REGIONS = {
     state: 'NY',
     agency: 'NY State DOH (cnih-y5dw)',
     gradeLabel: 'NYSDOH Violation Summary',
+    datasetUrl:
+      'https://health.data.ny.gov/Health/Food-Service-Establishment-Last-Inspection/cnih-y5dw',
   },
 };
 
@@ -75,6 +83,7 @@ export const FALLBACK_RECORDS = [
     latestScore: 44,
     latestGrade: 'Z',
     primaryCategory: 'Mice',
+    primaryCode: '04L',
     violationCount: 2,
     criticalCount: 1,
     violations: [
@@ -121,6 +130,7 @@ export const FALLBACK_RECORDS = [
     latestScore: 33,
     latestGrade: 'Z',
     primaryCategory: 'Roaches',
+    primaryCode: '04M',
     violationCount: 2,
     criticalCount: 1,
     violations: [
@@ -175,41 +185,126 @@ function titleCase(str) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function classifyPestText(text) {
-  const upper = String(text || '').toUpperCase();
-  // Strip Chicago/Seattle boilerplate "INSECTS, RODENTS, & ANIMALS NOT PRESENT" before checking species
-  const body = upper
-    .replace(/INSECTS,\s*RODENTS,?\s*(&|AND)?\s*ANIMALS NOT PRESENT/g, ' ')
-    .replace(/INSECTS,\s*RODENTS\s*PRESENT/g, ' ');
+export function extractChicagoNotes(segment) {
+  const match = String(segment || '').match(/(?:-\s*)?Comments?\s*:\s*(.*)$/i);
+  return match ? match[1].trim() : '';
+}
 
-  if (/\b(NORWAY RAT|RATS|RAT DROPPING|LIVE RAT)\b/.test(body)) {
+export function classifyInspectorNotes(rawNotes) {
+  const text = String(rawNotes || '').trim();
+  if (!text) {
+    return { category: 'Unspecified Pest Code', critical: false };
+  }
+
+  // Split into sentence-like clauses so a negation in one clause doesn't hide a real sighting in another.
+  const clauses = text
+    .split(/[.;!\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const positiveClauses = [];
+  for (const clause of clauses) {
+    const isAdminOnly =
+      /\b(no\s+pest\s+control|pest\s+control\s+(log\s*book|service|report|document|record|provider|operator|company|contract|invoice|license|receipt|binder)|must\s+provide.*log\s*book|obtain.*pest\s+control|notify\s+pest\s+control|consult\s+with\s+pest\s+control|additional\s+pest\s+control|licensed\s+(?:illinois\s+)?(?:pest\s+control|exterminator)|shall\s+contract\s+with|provide\s+(?:insect|rodent|pest|vermin)\s+(?:and|or)\s+(?:insect|rodent|pest|vermin)\s+services?|7-38-020\(?\s*c\s*\)?)\b/i.test(
+        clause
+      ) &&
+      !/\b(droppings?|mice|mouse|rat|rats|roach(?:es)?|cockroach(?:es)?|fl(?:y|ies)|gnats?|live|dead|evidence\s+of|observed\s+(?:approx|\d|over|several|many))\b/i.test(
+        clause
+      );
+    if (isAdminOnly) continue;
+
+    // Strip negated phrases ("no mice observed", "no evidence of rodents", "free of pests", etc.)
+    // and preventive/equipment wording ("to prevent insect breeding", "rodent box traps", "door rodent-proofed").
+    const cleaned = clause
+      .replace(
+        /\b(?:no|zero|none|without|free\s+of|absent|negative\s+for|did\s+not\s+observe|not\s+observe[d]?|unable\s+to\s+observe|never\s+observed|no\s+evidence\s+of|no\s+signs?\s+of|no\s+active|no\s+visual|no\s+sight|no\s+trace\s+of)\b(?:\s+(?:of|any|active|live|dead|small|large|adult|visible|visual|evidence|signs?|traces?|fresh|old|other))*\s+(?:(?:mice|mouse|rats?|roach(?:es)?|cockroach(?:es)?|fl(?:y|ies)|gnats?|insects?|rodents?|pests?|vermin|droppings?|animals?)(?:\s*(?:,\s*(?:and|or)\b|,|\/|\band\b|\bor\b)\s*(?:(?:of|any|active|live|dead|small|large|other)\s+)*)?)+/gi,
+        ' '
+      )
+      .replace(
+        /\b(?:to\s+prevent|to\s+avoid|to\s+deter|to\s+minimize|to\s+discourage|to\s+keep\s+out|from\s+entering|for\s+the\s+prevention\s+of|to\s+eliminate\s+harbor\w*|eliminate\s+harbor\w*)\b[^,;]*/gi,
+        ' '
+      )
+      .replace(/\b(?:hot|corn|chili)\s+dogs?\b/gi, ' ')
+      .replace(/\b(?:electrical|electronic)\s+insect\s+(?:control\s+)?device\b/gi, ' ')
+      .replace(
+        /\b(?:(?:insect|pest|rodent|mouse|mice|rat)[/\s-]+)+(?:control\s+)?(?:sticky\s+|glue\s+|box\s+|snap\s+)?traps?\b/gi,
+        ' '
+      )
+      .replace(/\b(?:glue\s+boards?|bait\s+boxes?|sticky\s+traps?)\b/gi, ' ')
+      .replace(
+        /\b(?:rodent|insect|mice|mouse|rat|roach|pest)\s*[/ -]?\s*(?:proof(?:ed|ing)?|tight|resistant)\b/gi,
+        ' '
+      )
+      .replace(
+        /\b(?:rodent|insect|pest)\s+(?:control|service|entry|entrance|access|harborage|activity\s+prevent\w*)\b/gi,
+        ' '
+      )
+      .replace(/\bprevent\b[^,;]*/gi, ' ');
+
+    positiveClauses.push(cleaned);
+  }
+
+  const body = positiveClauses.join(' ').trim();
+
+  // Only name a specific pest when the inspector's affirmative notes actually report it.
+  if (/\b(?:norway\s+rats?|live\s+rats?|dead\s+rats?|rat\s+droppings?|rats?)\b/i.test(body)) {
     return { category: 'Rats', critical: true };
   }
-  if (/\b(MICE|MOUSE|RODENT DROPPING|DROPPINGS)\b/.test(body)) {
+  if (/\b(?:live\s+mice|dead\s+mice|mice\s+droppings?|mouse\s+droppings?|mice|mouse)\b/i.test(body)) {
     return { category: 'Mice', critical: true };
   }
-  if (/\b(ROACH|ROACHES|COCKROACH)\b/.test(body)) {
+  if (/\b(?:cockroach(?:es)?|roach(?:es)?)\b/i.test(body)) {
     return { category: 'Roaches', critical: true };
   }
-  if (/\b(FRUIT FL|DRAIN FL|FILTH FL|HOUSE FL|FLIES|GNAT)\b/.test(body)) {
+  if (
+    /\b(?:fruit\s+fl(?:y|ies)|drain\s+fl(?:y|ies)|filth\s+fl(?:y|ies)|house\s+fl(?:y|ies)|small\s+fl(?:y|ies)|flying\s+insects?|fl(?:y|ies)|gnats?)\b/i.test(
+      body
+    )
+  ) {
     return { category: 'Flies', critical: true };
   }
-  if (/\b(PESTICIDE|RODENTICIDE|INSECTICIDE|BAIT STATION)\b/.test(body)) {
-    return { category: 'Improper Pesticides', critical: false };
-  }
-  if (/\b(GARBAGE|REFUSE|DUMPSTER|TRASH)\b/.test(body)) {
-    return { category: 'Pest-Prone Garbage', critical: false };
-  }
-  if (/\b(DOOR SWEEP|GAP|OPENING|HOLE|SEAL|HARBORAGE|ENTRANCE CONTROLLED)\b/.test(body)) {
-    return { category: 'Vermin Harborage', critical: false };
-  }
-  if (/\b(LIVE ANIMAL|PET |DOG |CAT |BIRD)\b/.test(body)) {
+  if (
+    /\b(?:live\s+animals?|birds?|pigeons?|dogs?|cats?|pets?)\b/i.test(body) &&
+    !/\bservice\s+animals?\b/i.test(body)
+  ) {
     return { category: 'Live Animals', critical: true };
   }
-  if (/\b(RODENT|INSECT|VERMIN)\b/.test(upper)) {
+  if (/\b(?:rodent\s+droppings?|rodents?|insects?|vermin|ants?)\b/i.test(body)) {
     return { category: 'Insects & Rodents', critical: true };
   }
-  return { category: 'Vermin Harborage', critical: false };
+  if (
+    /\b(?:pesticides?|rodenticides?|insecticides?|bait\s+stations?|bug\s+spray)\b/i.test(
+      text
+    )
+  ) {
+    return { category: 'Improper Pesticides', critical: false };
+  }
+  if (
+    /\b(?:door\s+sweeps?|gaps?|openings?|holes?|seals?|tight[- ]?fitting|unsealed|harbor\w*|weather\s*strip|mesh\s+guard|window\s+screen|rodent[- ]?proof|insect[- ]?proof|pest\s+entry|pest\s+entrance|pest\s+access)\b/i.test(
+      text
+    )
+  ) {
+    return { category: 'Vermin Harborage', critical: false };
+  }
+  if (/\b(?:dumpsters?|garbage|trash|refuse)\b/i.test(text)) {
+    return { category: 'Pest-Prone Garbage', critical: false };
+  }
+  return { category: 'Unspecified Pest Code', critical: false };
+}
+
+export function pickPrimaryViolation(violations) {
+  if (!Array.isArray(violations) || violations.length === 0) {
+    return { category: 'Unspecified Pest Code', code: '' };
+  }
+  const latestDate = violations[0].inspectionDate;
+  const latestDay = violations.filter((v) => v.inspectionDate === latestDate);
+  const chosen =
+    latestDay.find((v) => v.criticalFlag === 'Critical') || latestDay[0];
+  return {
+    category: chosen.category,
+    code: chosen.code || '',
+    violation: chosen,
+  };
 }
 
 function appendRecord(grouped, baseRecord, violation) {
@@ -221,6 +316,7 @@ function appendRecord(grouped, baseRecord, violation) {
       latestScore: violation.score,
       latestGrade: violation.grade,
       primaryCategory: violation.category,
+      primaryCode: violation.code,
       violationCount: 1,
       criticalCount: violation.criticalFlag === 'Critical' ? 1 : 0,
       violations: [violation],
@@ -238,7 +334,6 @@ function appendRecord(grouped, baseRecord, violation) {
     existing.latestInspectionDate = violation.inspectionDate;
     existing.latestScore = violation.score;
     existing.latestGrade = violation.grade;
-    existing.primaryCategory = violation.category;
   } else if (violation.inspectionDate === existing.latestInspectionDate) {
     if (existing.latestScore === null && violation.score !== null) {
       existing.latestScore = violation.score;
@@ -246,18 +341,15 @@ function appendRecord(grouped, baseRecord, violation) {
     if (!existing.latestGrade && violation.grade) {
       existing.latestGrade = violation.grade;
     }
-    if (
-      violation.criticalFlag === 'Critical' &&
-      existing.violations[0]?.criticalFlag !== 'Critical'
-    ) {
-      existing.primaryCategory = violation.category;
-    }
   }
 }
 
 function finalizeGrouped(grouped) {
   for (const rec of grouped.values()) {
     rec.violations.sort((a, b) => b.inspectionDate.localeCompare(a.inspectionDate));
+    const primary = pickPrimaryViolation(rec.violations);
+    rec.primaryCategory = primary.category;
+    rec.primaryCode = primary.code;
   }
   return Array.from(grouped.values()).sort((a, b) =>
     b.latestInspectionDate.localeCompare(a.latestInspectionDate)
@@ -344,9 +436,11 @@ export function normalizeChicagoRows(rows) {
     for (const seg of segments) {
       const codeMatch = seg.match(/^\s*(\d{1,2})\./);
       const code = codeMatch ? `CDPH-${codeMatch[1]}` : 'CDPH-38';
-      const { category, critical } = classifyPestText(seg);
+      // Classify strictly from inspector's notes (after "Comments:"), ignoring general code wording.
+      const inspectorNotes = extractChicagoNotes(seg);
+      const { category, critical } = classifyInspectorNotes(inspectorNotes);
       const isFail = /fail/i.test(resultStr || '');
-      const criticalFlag = critical || isFail ? 'Critical' : 'Not Critical';
+      const criticalFlag = critical || (isFail && category !== 'Unspecified Pest Code') ? 'Critical' : 'Not Critical';
       const cleanDesc = seg.length > 380 ? `${seg.slice(0, 377)}...` : seg;
 
       appendRecord(
@@ -403,9 +497,10 @@ export function normalizeSeattleRows(rows) {
       row.inspection_score && !Number.isNaN(Number(row.inspection_score))
         ? Math.round(Number(row.inspection_score))
         : null;
-    const { category, critical } = classifyPestText(row.violation_description);
+    // King County's Socrata dataset does not publish inspector narrative notes; never infer a specific pest from general code wording.
+    const category = 'Unspecified Pest Code';
     const isRed = String(row.violation_type || '').toUpperCase() === 'RED';
-    const criticalFlag = isRed || critical ? 'Critical' : 'Not Critical';
+    const criticalFlag = isRed ? 'Critical' : 'Not Critical';
     const codeMatch = String(row.violation_description).match(/^\s*(\d{4})\b/);
     const code = codeMatch ? `KC-${codeMatch[1]}` : 'KC-3200';
     const cleanGrade =
@@ -488,7 +583,22 @@ export function normalizeNyStateRows(rows) {
     for (const seg of segments) {
       const itemMatch = seg.match(/Item\s*([0-9]+[A-Z]?)/i);
       const code = itemMatch ? `NYS-${itemMatch[1].toUpperCase()}` : 'NYS-14A';
-      const { category, critical } = classifyPestText(seg);
+      let category = 'Unspecified Pest Code';
+      let critical = false;
+      if (code === 'NYS-14A') {
+        category = 'Insects & Rodents';
+        critical = true;
+      } else if (code === 'NYS-14B') {
+        category = 'Vermin Harborage';
+      } else if (code === 'NYS-14C') {
+        category = 'Improper Pesticides';
+      } else if (code === 'NYS-13A') {
+        category = 'Pest-Prone Garbage';
+      } else {
+        const res = classifyInspectorNotes(seg);
+        category = res.category;
+        critical = res.critical;
+      }
       const isRed = /critical violation|\[red\]/i.test(seg);
       const criticalFlag = isRed || critical ? 'Critical' : 'Not Critical';
       const cleanDesc = seg.length > 360 ? `${seg.slice(0, 357)}...` : seg;
@@ -555,6 +665,7 @@ export function buildSnapshotSummary(
     categoryCounts[cat] = 0;
   }
   categoryCounts['Insects & Rodents'] = 0;
+  categoryCounts['Unspecified Pest Code'] = 0;
 
   let totalCitations = 0;
   let latestInspectionDate = null;
@@ -632,8 +743,7 @@ export function mergeRestaurantRecords(existingRecords, incomingRecords) {
     const latestDayViols = combinedViolations.filter(
       (v) => v.inspectionDate === latestDate
     );
-    const primary =
-      latestDayViols.find((v) => v.criticalFlag === 'Critical') || latestDayViols[0];
+    const primary = pickPrimaryViolation(combinedViolations);
     const latestScore =
       latestDayViols.find((v) => v.score !== null)?.score ?? inc.latestScore;
     const latestGrade =
@@ -645,7 +755,8 @@ export function mergeRestaurantRecords(existingRecords, incomingRecords) {
       latestInspectionDate: latestDate,
       latestScore,
       latestGrade,
-      primaryCategory: primary?.category || inc.primaryCategory,
+      primaryCategory: primary.category || inc.primaryCategory,
+      primaryCode: primary.code || inc.primaryCode || '',
       violationCount: combinedViolations.length,
       criticalCount: combinedViolations.filter((v) => v.criticalFlag === 'Critical')
         .length,

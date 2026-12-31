@@ -1,27 +1,20 @@
 import {
   BOROUGH_SLUGS,
-  REGION_MAP,
   boroughToSlug,
+  buildDirectorySeo,
   buildRestaurantSeo,
-  regionDisplayName,
-  renderArchiveHtml,
+  buildStaticPageSeo,
   renderBoroughsHtml,
   renderDetailHtml,
   renderDirectoryHtml,
   renderGuideHtml,
 } from '/shared/views.js';
 
-const DEFAULT_TITLE = 'PestPing — US Restaurant Pest Inspection Directory';
-const DEFAULT_DESC =
-  'Search restaurants recently cited for rats, mice, roaches, flies, or vermin harborage using free daily public health inspection records across NYC, NY State, Chicago, and Seattle.';
-
 const REGION_ROUTES = new Set(['nyc', 'ny-state', 'chicago', 'seattle']);
 
 const state = {
   view: 'directory',
   snapshot: null,
-  archiveSnapshots: [],
-  selectedArchiveFile: 'data/restaurants.json',
   selectedRestaurant: null,
   detailLoading: false,
   selectedRegion: 'All',
@@ -31,7 +24,6 @@ const state = {
   sortBy: 'newest',
   visibleLimit: 50,
   loading: true,
-  syncing: false,
   error: null,
 };
 
@@ -71,9 +63,6 @@ function updateNavActive() {
 
 function attachViewHandlers() {
   if (state.view === 'directory') {
-    document.getElementById('sync-btn')?.addEventListener('click', () => {
-      fetchSnapshot(true);
-    });
     document.querySelectorAll('[data-region]').forEach((link) => {
       link.addEventListener('click', (e) => {
         e.preventDefault();
@@ -231,44 +220,6 @@ function attachViewHandlers() {
         render();
       });
     });
-  } else if (state.view === 'archive') {
-    document.getElementById('refresh-archive-btn')?.addEventListener('click', () => {
-      fetchArchive();
-    });
-    document.querySelectorAll('[data-archive-file]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.selectedArchiveFile = btn.getAttribute('data-archive-file');
-        render();
-      });
-    });
-    document.getElementById('open-archive-btn')?.addEventListener('click', () => {
-      const sel =
-        state.archiveSnapshots.find((s) => s.filename === state.selectedArchiveFile) ||
-        state.archiveSnapshots[0];
-      if (sel) {
-        state.snapshot = sel;
-        state.selectedRegion = 'All';
-        state.selectedBorough = 'All';
-        navigate('directory');
-      }
-    });
-    document.getElementById('download-archive-btn')?.addEventListener('click', () => {
-      const sel =
-        state.archiveSnapshots.find((s) => s.filename === state.selectedArchiveFile) ||
-        state.archiveSnapshots[0];
-      if (!sel) return;
-      const blob = new Blob([JSON.stringify(sel, null, 2)], {
-        type: 'application/json',
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = sel.filename.split('/').pop() || `pestping-${sel.date}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    });
   }
 }
 
@@ -292,62 +243,36 @@ function render() {
       state.detailLoading
     );
   } else if (state.view === 'boroughs') {
+    const seo = buildStaticPageSeo('boroughs');
     updateSeoMetadata({
-      title: 'Pest Citations by US Region & NYC Borough — PestPing',
-      description:
-        'Compare active restaurant pest citations across New York City, New York State counties, Chicago, and Seattle / King County over the last 30 days.',
-      path: '/boroughs',
+      title: seo.title,
+      description: seo.description,
+      path: seo.path,
       robots: 'index, follow',
     });
     main.innerHTML = renderBoroughsHtml(state.snapshot);
   } else if (state.view === 'guide') {
+    const seo = buildStaticPageSeo('guide');
     updateSeoMetadata({
-      title: 'Restaurant Grading & Pest Violation Guide — PestPing',
-      description:
-        'Reference guide to restaurant health grading and pest violation codes across NYC DOHMH, Chicago CDPH, Seattle / King County, and New York State DOH.',
-      path: '/nyc-grading-guide',
+      title: seo.title,
+      description: seo.description,
+      path: seo.path,
       robots: 'index, follow',
     });
     main.innerHTML = renderGuideHtml();
-  } else if (state.view === 'archive') {
-    updateSeoMetadata({
-      title: 'Public JSON Data Exports — PestPing',
-      description: 'Download multi-region pest inspection datasets in JSON format.',
-      path: '/archive',
-      robots: 'noindex, follow',
-    });
-    main.innerHTML = renderArchiveHtml(
-      state.archiveSnapshots,
-      state.selectedArchiveFile
-    );
   } else {
     const isBoroPage = state.selectedRegion === 'nyc' && state.selectedBorough !== 'All';
-    const isRegionPage = state.selectedRegion !== 'All' && !isBoroPage;
     const boro = state.selectedBorough;
-    const regLabel = regionDisplayName(state.selectedRegion);
-
-    const seoPath = isBoroPage
-      ? `/borough/${boroughToSlug(boro)}`
-      : isRegionPage
-        ? REGION_MAP[state.selectedRegion]?.path || '/'
-        : '/';
-
-    const seoTitle = isBoroPage
-      ? `${boro} Restaurant Pest Citations — PestPing`
-      : isRegionPage
-        ? `${regLabel} Restaurant Pest Citations — PestPing`
-        : DEFAULT_TITLE;
-
-    const seoDesc = isBoroPage
-      ? `Browse restaurants in ${boro}, NY recently cited by NYC DOHMH inspectors for rats, mice, roaches, flies, or vermin harborage.`
-      : isRegionPage
-        ? `Browse restaurants and food establishments in ${regLabel} recently cited by public health inspectors for rodents, roaches, flies, or vermin harborage.`
-        : DEFAULT_DESC;
+    const seo = buildDirectorySeo({
+      selectedRegion: state.selectedRegion,
+      selectedBorough: state.selectedBorough,
+      snapshot: state.snapshot,
+    });
 
     updateSeoMetadata({
-      title: seoTitle,
-      description: seoDesc,
-      path: seoPath,
+      title: seo.title,
+      description: seo.description,
+      path: seo.path,
       robots: 'index, follow',
     });
 
@@ -359,11 +284,10 @@ function render() {
       sortBy: state.sortBy,
       visibleLimit: state.visibleLimit,
       loading: state.loading,
-      syncing: state.syncing,
       error: state.error,
-      headingOverride: isBoroPage ? `${boro} Restaurant Pest Citations` : null,
+      headingOverride: isBoroPage ? `${boro} Food Establishment Pest Citations` : null,
       subtitleOverride: isBoroPage
-        ? `Public NYC DOHMH inspection records for ${boro} restaurants cited in the last 30 days for pest or vermin violations.`
+        ? `Public NYC DOHMH inspection records for ${boro} food establishments cited in the last 30 days for pest or vermin violations.`
         : null,
     });
   }
@@ -431,11 +355,6 @@ function syncRouteFromLocation() {
     state.selectedRestaurant = null;
     state.view = 'guide';
     return;
-  } else if (pathname === '/archive') {
-    state.selectedRestaurant = null;
-    state.view = 'archive';
-    if (state.archiveSnapshots.length === 0) fetchArchive();
-    return;
   }
 
   state.selectedRestaurant = null;
@@ -468,9 +387,7 @@ function navigate(view) {
         ? '/boroughs'
         : view === 'guide'
           ? '/nyc-grading-guide'
-          : view === 'archive'
-            ? '/archive'
-            : '/';
+          : '/';
     if (view === 'directory') {
       state.selectedRegion = 'All';
       state.selectedBorough = 'All';
@@ -478,26 +395,16 @@ function navigate(view) {
     }
     window.history.pushState({}, '', nextPath);
   }
-  if (view === 'archive' && state.archiveSnapshots.length === 0) {
-    fetchArchive();
-  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
   render();
 }
 
-async function fetchSnapshot(forceRefresh = false) {
-  if (forceRefresh) {
-    state.syncing = true;
-    render();
-  } else {
-    state.loading = true;
-  }
+async function fetchSnapshot() {
+  state.loading = true;
   state.error = null;
 
   try {
-    const res = await fetch(
-      forceRefresh ? '/api/inspections?refresh=1' : '/api/inspections'
-    );
+    const res = await fetch('/api/inspections');
     if (!res.ok) {
       throw new Error(`Unable to load inspection records (HTTP ${res.status})`);
     }
@@ -509,23 +416,6 @@ async function fetchSnapshot(forceRefresh = false) {
       err instanceof Error ? err.message : 'Failed to load inspection data.';
   } finally {
     state.loading = false;
-    state.syncing = false;
-    render();
-  }
-}
-
-async function fetchArchive() {
-  try {
-    const res = await fetch('/api/archive');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    state.archiveSnapshots = data.snapshots || [];
-    if (state.archiveSnapshots.length > 0) {
-      state.selectedArchiveFile = state.archiveSnapshots[0].filename;
-    }
-    render();
-  } catch (err) {
-    state.error = err instanceof Error ? err.message : 'Failed to load archive.';
     render();
   }
 }
@@ -535,10 +425,6 @@ document.querySelectorAll('[data-nav]').forEach((link) => {
     e.preventDefault();
     navigate(link.getAttribute('data-nav'));
   });
-});
-
-document.getElementById('header-sync-btn')?.addEventListener('click', () => {
-  fetchSnapshot(true);
 });
 
 window.addEventListener('popstate', () => {
@@ -574,10 +460,9 @@ if (pathNow.startsWith('/restaurant/')) {
   pathNow === '/boroughs' ||
   pathNow.startsWith('/borough/') ||
   pathNow === '/nyc-grading-guide' ||
-  pathNow === '/archive' ||
   pathNow === '/'
 ) {
-  fetchSnapshot(false);
+  fetchSnapshot();
 } else {
   state.loading = false;
 }

@@ -3,10 +3,42 @@ export const FIVE_BOROUGHS = ['Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'State
 
 export const REGIONS = [
   { id: 'All', label: 'All Regions', shortLabel: 'All Regions', path: '/' },
-  { id: 'nyc', label: 'New York City, NY', shortLabel: 'NYC', path: '/nyc' },
-  { id: 'ny-state', label: 'New York State', shortLabel: 'NY State', path: '/ny-state' },
-  { id: 'chicago', label: 'Chicago, IL', shortLabel: 'Chicago', path: '/chicago' },
-  { id: 'seattle', label: 'Seattle / King County, WA', shortLabel: 'Seattle', path: '/seattle' },
+  {
+    id: 'nyc',
+    label: 'New York City, NY',
+    shortLabel: 'NYC',
+    path: '/nyc',
+    datasetLabel: 'NYC Open Data — DOHMH Restaurant Inspection Results (43nn-pn8j)',
+    datasetUrl:
+      'https://data.cityofnewyork.us/Health/DOHMH-New-York-City-Restaurant-Inspection-Results/43nn-pn8j',
+  },
+  {
+    id: 'ny-state',
+    label: 'New York State',
+    shortLabel: 'NY State',
+    path: '/ny-state',
+    datasetLabel: 'NY State Open Data — Food Service Establishment Last Inspection (cnih-y5dw)',
+    datasetUrl:
+      'https://health.data.ny.gov/Health/Food-Service-Establishment-Last-Inspection/cnih-y5dw',
+  },
+  {
+    id: 'chicago',
+    label: 'Chicago, IL',
+    shortLabel: 'Chicago',
+    path: '/chicago',
+    datasetLabel: 'Chicago Data Portal — Food Inspections (4ijn-s7e5)',
+    datasetUrl:
+      'https://data.cityofchicago.org/Health-Human-Services/Food-Inspections/4ijn-s7e5',
+  },
+  {
+    id: 'seattle',
+    label: 'Seattle / King County, WA',
+    shortLabel: 'Seattle',
+    path: '/seattle',
+    datasetLabel: 'King County Open Data — Food Establishment Inspection Data (r878-4sxa)',
+    datasetUrl:
+      'https://data.kingcounty.gov/Health-Wellness/Food-Establishment-Inspection-Data/r878-4sxa',
+  },
 ];
 
 export const REGION_MAP = Object.fromEntries(REGIONS.map((r) => [r.id, r]));
@@ -21,6 +53,7 @@ export const CATEGORIES = [
   'Live Animals',
   'Pest-Prone Garbage',
   'Improper Pesticides',
+  'Unspecified Pest Code',
 ];
 
 export const BOROUGH_SLUGS = {
@@ -104,6 +137,36 @@ export function categoryClass(category) {
   return 'cat-default';
 }
 
+export function getPrimaryCode(rec) {
+  if (!rec) return '';
+  if (rec.primaryCode) return rec.primaryCode;
+  const viols = Array.isArray(rec.violations) ? rec.violations : [];
+  const matchingCritical = viols.find(
+    (v) => v.category === rec.primaryCategory && v.criticalFlag === 'Critical'
+  );
+  if (matchingCritical?.code) return matchingCritical.code;
+  const matchingAny = viols.find((v) => v.category === rec.primaryCategory);
+  if (matchingAny?.code) return matchingAny.code;
+  return viols[0]?.code || '';
+}
+
+export function getClosureEntry(rec) {
+  const viols = Array.isArray(rec?.violations) ? rec.violations : [];
+  const closures = viols.filter((v) => {
+    const act = String(v.action || '').toLowerCase();
+    return (
+      act.includes('closed by dohmh') ||
+      act.includes('re-closed by dohmh') ||
+      act.includes('business closed during inspection')
+    );
+  });
+  if (closures.length === 0) return null;
+  closures.sort((a, b) =>
+    String(b.inspectionDate || '').localeCompare(String(a.inspectionDate || ''))
+  );
+  return closures[0];
+}
+
 export function computeBenchmarks(rec, allRecords = []) {
   const region = rec.region || 'nyc';
   const regionPeers = allRecords.filter((r) => (r.region || 'nyc') === region);
@@ -131,25 +194,28 @@ export function computeBenchmarks(rec, allRecords = []) {
     (region === 'nyc' || region === 'seattle') &&
     typeof rec.latestScore === 'number' &&
     zipAvgScore !== null &&
-    zipPeers.length > 1
+    zipScored.length > 1 &&
+    rec.zipcode
   ) {
     const diff = rec.latestScore - zipAvgScore;
-    if (diff > 3) {
-      scoreComparison = `${diff} pts higher than the ZIP ${rec.zipcode} average (${zipAvgScore} pts)`;
-    } else if (diff < -3) {
-      scoreComparison = `${Math.abs(diff)} pts lower than the ZIP ${rec.zipcode} average (${zipAvgScore} pts)`;
+    if (diff > 0) {
+      scoreComparison = `Its score was ${rec.latestScore}, ${diff} point${
+        diff === 1 ? '' : 's'
+      } above the ZIP ${rec.zipcode} average of ${zipAvgScore}.`;
+    } else if (diff < 0) {
+      const absDiff = Math.abs(diff);
+      scoreComparison = `Its score was ${rec.latestScore}, ${absDiff} point${
+        absDiff === 1 ? '' : 's'
+      } below the ZIP ${rec.zipcode} average of ${zipAvgScore}.`;
     } else {
-      scoreComparison = `In line with the ZIP ${rec.zipcode} average (${zipAvgScore} pts)`;
+      scoreComparison = `Its score was ${rec.latestScore}, matching the ZIP ${rec.zipcode} average of ${zipAvgScore}.`;
     }
-  } else if (zipPeers.length > 1 && rec.zipcode) {
-    scoreComparison = `${zipPeers.length} cited establishments in ZIP ${rec.zipcode}`;
-  } else {
-    scoreComparison = `${regionPeers.length} cited establishments in ${regionShortName(region)}`;
   }
 
   return {
     regionCount: regionPeers.length,
     zipCount: zipPeers.length,
+    zipScoredCount: zipScored.length,
     zipAvgScore,
     areaCount: areaPeers.length,
     cuisineAreaCount: cuisineAreaPeers.length,
@@ -178,14 +244,7 @@ export function buildUniqueNarrative(rec, benchmarks) {
         }`
       : latestCategories[0] || rec.primaryCategory.toLowerCase();
 
-  const closureEntry = rec.violations.find((v) => {
-    const act = String(v.action || '').toLowerCase();
-    return (
-      act.includes('closed by dohmh') ||
-      act.includes('re-closed by dohmh') ||
-      act.includes('business closed during inspection')
-    );
-  });
+  const closureEntry = getClosureEntry(rec);
   const reopenedEntry = rec.violations.find((v) =>
     String(v.action || '').toLowerCase().includes('re-opened by dohmh')
   );
@@ -202,8 +261,8 @@ export function buildUniqueNarrative(rec, benchmarks) {
     const isReclosed = String(closureEntry.action).toLowerCase().includes('re-closed');
     const agencyLabel =
       region === 'seattle' ? 'King County Public Health' : 'NYC health inspectors';
-    lead = `${agencyLabel} ordered ${rec.dba} (${streetAddr}) ${
-      isReclosed ? 're-closed' : 'closed'
+    lead = `${agencyLabel} recorded ${rec.dba} (${streetAddr}) as ${
+      isReclosed ? 're-closed at inspection' : 'closed at inspection'
     } on ${closureEntry.inspectionDate} after documenting ${categoryListText}${
       rec.latestScore !== null ? ` alongside a ${rec.latestScore}-point inspection score` : ''
     }.`;
@@ -241,15 +300,18 @@ export function buildUniqueNarrative(rec, benchmarks) {
   } else {
     lead = `On ${rec.latestInspectionDate}, NYC health inspectors cited ${rec.dba} (${streetAddr}) for ${categoryListText} (${
       latestVisitViols.map((v) => v.code).join(', ')
-    }), leaving the ${rec.cuisineDescription.toLowerCase()} spot with ${
+    }), leaving the ${rec.cuisineDescription.toLowerCase()} establishment with ${
       rec.latestScore !== null ? `${rec.latestScore} total points` : 'an unfinalized score'
     } (${formatGrade(rec.latestGrade)}).`;
   }
 
   const peerNotes = [];
+  if (benchmarks.scoreComparison) {
+    peerNotes.push(benchmarks.scoreComparison);
+  }
   if (benchmarks.zipCount > 1 && rec.zipcode) {
     peerNotes.push(
-      `It is one of ${benchmarks.zipCount} cited establishments in ZIP ${rec.zipcode} (${benchmarks.scoreComparison}).`
+      `It is one of ${benchmarks.zipCount} cited food establishments in ZIP ${rec.zipcode}.`
     );
   }
   if (benchmarks.cuisineAreaCount > 1) {
@@ -258,11 +320,31 @@ export function buildUniqueNarrative(rec, benchmarks) {
     );
   } else if (benchmarks.regionCount > 1) {
     peerNotes.push(
-      `Across ${regionDisplayName(region)}, ${benchmarks.regionCount} establishments appear in the active pest index.`
+      `Across ${regionDisplayName(region)}, ${benchmarks.regionCount} food establishments appear in the active pest index.`
     );
   }
 
   return { lead, context: peerNotes.join(' ') };
+}
+
+function shortenCategoryForTitle(cat) {
+  if (cat === 'Vermin Harborage') return 'Vermin Harborage';
+  if (cat === 'Insects & Rodents') return 'Insects & Rodents';
+  if (cat === 'Pest-Prone Garbage') return 'Garbage & Pests';
+  if (cat === 'Improper Pesticides') return 'Pesticides';
+  if (cat === 'Unspecified Pest Code') return 'Pest Code';
+  return cat || 'Pest Citations';
+}
+
+function shortRegionLocation(record) {
+  const region = record.region || 'nyc';
+  if (region === 'nyc') return record.boro || 'NYC';
+  if (region === 'chicago') return 'Chicago';
+  if (region === 'seattle') {
+    return record.boro === 'Seattle' ? 'Seattle' : `${record.boro}, WA`;
+  }
+  const countyClean = String(record.boro || 'NY').replace(/\s+County$/i, '');
+  return `${countyClean}, NY`;
 }
 
 export function buildRestaurantSeo(record, baseUrl) {
@@ -270,13 +352,43 @@ export function buildRestaurantSeo(record, baseUrl) {
   const stateCode = record.state || 'NY';
   const pagePath = `/restaurant/${encodeURIComponent(record.slug)}`;
   const canonicalUrl = `${baseUrl}${pagePath}`;
-  const title = `${record.dba} — ${streetAddr}, ${record.boro}, ${stateCode} Pest Inspection`;
-  const desc = `${record.dba} at ${streetAddr}, ${record.boro}, ${stateCode} ${record.zipcode}: ${record.violationCount} health-department pest citation(s) through ${record.latestInspectionDate} (${record.primaryCategory}). View result and timeline.`;
+  const year =
+    String(record.latestInspectionDate || '').slice(0, 4) ||
+    String(new Date().getFullYear());
+  const loc = shortRegionLocation(record);
+  const catShort = shortenCategoryForTitle(record.primaryCategory);
+  const primaryCode = getPrimaryCode(record);
+  const closureEntry = getClosureEntry(record);
+
+  const isFail = /^fail$/i.test(String(record.latestGrade || '').trim());
+  const isUnsat = /unsatisfactory/i.test(String(record.latestGrade || ''));
+
+  const suffix = closureEntry
+    ? `Closed at inspection (${closureEntry.inspectionDate}) — ${catShort}`
+    : isFail
+      ? `Failed — ${catShort} (${year})`
+      : isUnsat
+        ? `Unsatisfactory — ${catShort} (${year})`
+        : `${catShort} Cited (${year})`;
+
+  const prefixMeta = ` (${loc}): ${suffix}`;
+  const maxDbaLen = Math.max(16, (closureEntry ? 78 : 64) - prefixMeta.length);
+  const dbaTitle =
+    record.dba.length > maxDbaLen
+      ? `${record.dba.slice(0, maxDbaLen - 1).trim()}…`
+      : record.dba;
+
+  const title = `${dbaTitle}${prefixMeta}`;
+  const closureDesc = closureEntry
+    ? ` Closed at inspection (${closureEntry.inspectionDate}).`
+    : '';
+  const codeText = primaryCode ? ` (${primaryCode})` : '';
+  const desc = `${record.dba} at ${streetAddr}, ${record.boro}, ${stateCode} ${record.zipcode}: ${record.violationCount} food establishment pest citation(s) through ${record.latestInspectionDate} (${record.primaryCategory}${codeText}; ${formatOutcome(record)}).${closureDesc} Check the official record.`;
 
   const jsonLd = [
     {
       '@context': 'https://schema.org',
-      '@type': 'Restaurant',
+      '@type': 'FoodEstablishment',
       name: record.dba,
       servesCuisine: record.cuisineDescription,
       telephone: record.phone || undefined,
@@ -300,7 +412,7 @@ export function buildRestaurantSeo(record, baseUrl) {
           name: `What pest violations were cited at ${record.dba} (${streetAddr})?`,
           acceptedAnswer: {
             '@type': 'Answer',
-            text: `${record.dba} has ${record.violationCount} recorded public health pest citation(s), most recently on ${record.latestInspectionDate} for ${record.primaryCategory} (${record.violations[0]?.code || ''}).`,
+            text: `${record.dba} has ${record.violationCount} recorded public health pest citation(s), most recently on ${record.latestInspectionDate} for ${record.primaryCategory}${codeText}.${closureDesc} Citations may be disputed or changed. Check the official record.`,
           },
         },
         {
@@ -318,6 +430,67 @@ export function buildRestaurantSeo(record, baseUrl) {
   return { title, desc, canonicalUrl, pagePath, jsonLd };
 }
 
+export function buildDirectorySeo({
+  selectedRegion = 'All',
+  selectedBorough = 'All',
+  snapshot = null,
+} = {}) {
+  const year = String(new Date().getFullYear());
+  const records = snapshot?.records || [];
+
+  if (selectedRegion === 'nyc' && selectedBorough !== 'All') {
+    const count = records.filter(
+      (r) => (r.region || 'nyc') === 'nyc' && r.boro === selectedBorough
+    ).length;
+    return {
+      title: `${selectedBorough} Food Establishment Pest Inspections (${year})`,
+      description: `See ${count || 'recent'} ${selectedBorough}, NY food establishments cited by NYC DOHMH inspectors for rats, mice, roaches, flies, or vermin harborage in the last 30 days.`,
+      path: `/borough/${boroughToSlug(selectedBorough)}`,
+    };
+  }
+
+  if (selectedRegion !== 'All') {
+    const count = records.filter((r) => (r.region || 'nyc') === selectedRegion).length;
+    const label = regionDisplayName(selectedRegion);
+    const titles = {
+      nyc: `NYC Food Establishment Pest Inspections (${year})`,
+      chicago: `Chicago Food Establishment Pest Inspections (${year})`,
+      seattle: `Seattle / King County Food Establishment Pest Inspections (${year})`,
+      'ny-state': `NY State Food Establishment Pest Inspections (${year})`,
+    };
+    return {
+      title: titles[selectedRegion] || `${label} Food Establishment Pest Inspections (${year})`,
+      description: `Browse ${count || 'recent'} food establishments in ${label} cited by public health inspectors for pest violations over the last 30 days.`,
+      path: REGION_MAP[selectedRegion]?.path || '/',
+    };
+  }
+
+  return {
+    title: 'Food Establishment Pest Inspections: NYC, NY State, Chicago and Seattle',
+    description:
+      'Food establishment pest inspections across NYC, NY State, Chicago, and Seattle / King County. Search recent citations from official public health records.',
+    path: '/',
+  };
+}
+
+export function buildStaticPageSeo(page) {
+  const year = String(new Date().getFullYear());
+  if (page === 'boroughs') {
+    return {
+      title: `Food Establishment Pest Citations by Region & NYC Borough (${year})`,
+      description:
+        'Compare active food establishment pest citations across New York City boroughs, New York State counties, Chicago, and Seattle / King County over the last 30 days.',
+      path: '/boroughs',
+    };
+  }
+  return {
+    title: `Food Establishment Grading & Pest Violation Codes (${year})`,
+    description:
+      'Reference guide to food establishment health grading and pest violation codes across NYC DOHMH, Chicago CDPH, Seattle / King County, and New York State DOH.',
+    path: '/nyc-grading-guide',
+  };
+}
+
 export function renderDirectoryHtml(
   snap,
   {
@@ -328,7 +501,6 @@ export function renderDirectoryHtml(
     sortBy = 'newest',
     visibleLimit = 50,
     loading = false,
-    syncing = false,
     error = null,
     headingOverride = null,
     subtitleOverride = null,
@@ -414,8 +586,8 @@ export function renderDirectoryHtml(
   const titleText =
     headingOverride ||
     (selectedRegion === 'All'
-      ? 'US Restaurant Pest Inspection Tracker'
-      : `${regionDisplayName(selectedRegion)} Pest Citations`);
+      ? 'Food Establishment Pest Inspections: NYC, NY State, Chicago and Seattle'
+      : `${regionDisplayName(selectedRegion)} Food Establishment Pest Inspections`);
   const subText =
     subtitleOverride ||
     'Public health inspection citations from the last 30 days across New York City, New York State, Chicago, and Seattle / King County.';
@@ -432,11 +604,6 @@ export function renderDirectoryHtml(
             <p class="page-subtitle">${escapeHtml(subText)}</p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-            <button type="button" id="sync-btn" class="btn-secondary" ${
-              syncing || loading ? 'disabled' : ''
-            }>
-              ${syncing ? 'Syncing Open Data...' : 'Sync Latest Public Records'}
-            </button>
             <a href="/nyc-grading-guide" class="btn-secondary" data-nav="guide">
               How Inspection Grading Works
             </a>
@@ -575,7 +742,7 @@ export function renderDirectoryHtml(
                   <table class="records-table">
                     <thead>
                       <tr>
-                        <th>Restaurant &amp; Address</th>
+                        <th>Food Establishment &amp; Address</th>
                         <th>City / Area · ZIP</th>
                         <th>Primary Citation</th>
                         <th class="text-right">Result / Score</th>
@@ -586,24 +753,20 @@ export function renderDirectoryHtml(
                     <tbody>
                       ${shownRecords
                         .map((rec) => {
-                          const firstCode = rec.violations[0]?.code || '';
+                          const matchingCode = getPrimaryCode(rec);
                           const streetAddr = `${rec.building} ${rec.street}`.trim();
                           const phoneText = formatPhone(rec.phone);
-                          const closedFlag = rec.violations.some((v) => {
-                            const act = String(v.action || '').toLowerCase();
-                            return (
-                              act.includes('closed by dohmh') ||
-                              act.includes('business closed during inspection')
-                            );
-                          });
+                          const closureEntry = getClosureEntry(rec);
                           return `
                             <tr data-slug="${escapeHtml(rec.slug)}">
                               <td>
                                 <div class="dba-title">
                                   ${escapeHtml(rec.dba)}
                                   ${
-                                    closedFlag
-                                      ? '<span class="closure-note">· Closed</span>'
+                                    closureEntry
+                                      ? `<span class="closure-note">· Closed at inspection (${escapeHtml(
+                                          closureEntry.inspectionDate
+                                        )})</span>`
                                       : ''
                                   }
                                 </div>
@@ -626,7 +789,7 @@ export function renderDirectoryHtml(
                                 </span>
                                 ·
                                 <span class="mono" style="font-size:12px;color:var(--text-muted);">
-                                  ${escapeHtml(firstCode)}
+                                  ${escapeHtml(matchingCode)}
                                 </span>
                                 ${
                                   rec.violationCount > 1
@@ -661,7 +824,7 @@ export function renderDirectoryHtml(
                 <div class="table-footer-bar">
                   <span class="kicker">
                     Showing <strong class="mono">${shownRecords.length}</strong> of
-                    <strong class="mono">${filtered.length}</strong> matching establishments
+                    <strong class="mono">${filtered.length}</strong> matching food establishments
                   </span>
                   ${
                     shownRecords.length < filtered.length
@@ -712,6 +875,9 @@ export function renderDetailHtml(rec, allRecords = [], detailLoading = false) {
       : rec.agency || regionDisplayName(region);
 
   const regPath = REGION_MAP[region]?.path || '/nyc';
+  const regionInfo = REGION_MAP[region] || REGION_MAP.nyc;
+  const primaryCode = getPrimaryCode(rec);
+  const closureEntry = getClosureEntry(rec);
 
   return `
     <div class="section-stack">
@@ -757,6 +923,13 @@ export function renderDetailHtml(rec, allRecords = [], detailLoading = false) {
     phoneText ? ` · <span class="mono">${escapeHtml(phoneText)}</span>` : ''
   }
             </p>
+            ${
+              closureEntry
+                ? `<p class="closure-note" style="margin-top:8px;font-size:14px;">
+                    Closed at inspection (${escapeHtml(closureEntry.inspectionDate)})
+                  </p>`
+                : ''
+            }
 
             <div class="stats-3 divider-top">
               <div>
@@ -781,7 +954,9 @@ export function renderDetailHtml(rec, allRecords = [], detailLoading = false) {
                   ${rec.violationCount} (${rec.criticalCount} critical)
                 </p>
                 <p class="kicker" style="margin-top:2px;">
-                  Primary: ${escapeHtml(rec.primaryCategory)}
+                  Primary: ${escapeHtml(rec.primaryCategory)}${
+    primaryCode ? ` (<span class="mono">${escapeHtml(primaryCode)}</span>)` : ''
+  }
                 </p>
               </div>
             </div>
@@ -806,7 +981,7 @@ export function renderDetailHtml(rec, allRecords = [], detailLoading = false) {
               <span>Inspection Timeline</span>
               ${
                 detailLoading
-                  ? `<span class="kicker" style="font-weight:400;">Syncing full agency history...</span>`
+                  ? `<span class="kicker" style="font-weight:400;">Loading agency history...</span>`
                   : `<span class="kicker mono" style="font-weight:400;">${visits.length} visit${
                       visits.length === 1 ? '' : 's'
                     } · ${rec.violations.length} citations</span>`
@@ -849,7 +1024,7 @@ export function renderDetailHtml(rec, allRecords = [], detailLoading = false) {
                           <span class="${
                             v.criticalFlag === 'Critical'
                               ? 'cat-critical'
-                              : 'cat-warning'
+                              : categoryClass(v.category)
                           }">
                             ${escapeHtml(v.category)} (${escapeHtml(v.criticalFlag)})
                           </span>
@@ -871,6 +1046,24 @@ export function renderDetailHtml(rec, allRecords = [], detailLoading = false) {
                 .join('')}
             </div>
           </section>
+
+          <section class="card panel-pad" aria-label="Official government source and disclaimer">
+            <h2 style="font-size:15px;font-weight:600;margin-bottom:8px;">
+              Official Source &amp; Verification
+            </h2>
+            <p style="font-size:14px;line-height:1.6;color:var(--text);">
+              This record comes from an official government open dataset (no direct per-establishment permalink is published in the feed). View the official dataset page:
+              <a
+                href="${escapeHtml(regionInfo.datasetUrl)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                style="color:var(--accent);font-weight:600;text-decoration:underline;"
+              >${escapeHtml(regionInfo.datasetLabel)}</a>.
+            </p>
+            <p style="font-size:13px;line-height:1.5;color:var(--text-secondary);margin-top:8px;">
+              Citations may be disputed or changed. Check the official record.
+            </p>
+          </section>
         </div>
 
         <aside class="section-stack">
@@ -878,6 +1071,13 @@ export function renderDetailHtml(rec, allRecords = [], detailLoading = false) {
             <h2 style="font-size:15px;font-weight:600;margin-bottom:8px;">
               Local Comparison
             </h2>
+            ${
+              benchmarks.scoreComparison
+                ? `<p style="font-size:13px;line-height:1.55;color:var(--text);margin-bottom:10px;">
+                    ${escapeHtml(benchmarks.scoreComparison)}
+                  </p>`
+                : ''
+            }
             <div class="benchmark-row">
               <span style="color:var(--text-secondary);">This Establishment</span>
               <span class="mono" style="font-weight:600;">
@@ -885,7 +1085,7 @@ export function renderDetailHtml(rec, allRecords = [], detailLoading = false) {
               </span>
             </div>
             ${
-              benchmarks.zipAvgScore !== null
+              benchmarks.zipAvgScore !== null && benchmarks.zipScoredCount > 1
                 ? `<div class="benchmark-row">
                     <span style="color:var(--text-secondary);">ZIP ${escapeHtml(
                       rec.zipcode || 'Area'
@@ -966,7 +1166,7 @@ export function renderGuideHtml() {
       <section class="page-header">
         <div class="page-header-copy">
           <p class="kicker">Multi-Agency Public Health Reference</p>
-          <h1 class="page-title">Restaurant Grading &amp; Pest Violation Guide</h1>
+          <h1 class="page-title">Food Establishment Grading &amp; Pest Violation Guide</h1>
           <p class="page-subtitle">
             Each city and state health department uses its own scoring scale and pest
             violation codes. Use this reference to read records across NYC, New York
@@ -981,28 +1181,28 @@ export function renderGuideHtml() {
       <div class="detail-grid">
         <section class="card panel-pad">
           <h2 style="font-size:18px;font-weight:600;margin-bottom:14px;">
-            Pest Violation Codes Tracked by Agency
+            Pest Violation Codes &amp; Labeling Rules
           </h2>
           <dl class="guide-list">
             <div>
               <dt>NYC DOHMH — Codes 04K, 04L, 04M, 04N, 04O (Critical)</dt>
-              <dd>Live rats or rat signs (04K), mice (04L), live roaches (04M), filth flies (04N), and unauthorized live animals (04O).</dd>
+              <dd>04K = Rats, 04L = Mice, 04M = Roaches, 04N = Flies, and 04O = Live Animals.</dd>
             </div>
             <div>
               <dt>NYC DOHMH — Codes 08A, 08B, 08C (General)</dt>
-              <dd>Vermin harborage or entry gaps (08A), pest-attracting garbage containers (08B), and improper pesticide storage or use (08C).</dd>
+              <dd>08A is labeled strictly as &ldquo;Vermin Harborage&rdquo; (never rats/mice/roaches/flies). 08B = Pest-Prone Garbage, 08C = Improper Pesticides.</dd>
             </div>
             <div>
-              <dt>Chicago CDPH — Code 38 (Insects, Rodents &amp; Animals Not Present)</dt>
-              <dd>Chicago inspectors log detailed narrative comments covering mouse/rat droppings, live roaches, flies, or missing rear door sweeps.</dd>
+              <dt>Chicago CDPH — Code 38 / 54</dt>
+              <dd>A specific pest is named only when the inspector&rsquo;s comments for that record affirmatively report it. General code wording, preventive advice, and negated phrases (such as &ldquo;no mice observed&rdquo;) are ignored.</dd>
             </div>
             <div>
               <dt>Seattle / King County PH — Code 3200</dt>
-              <dd>Insects, rodents, and animals not present; outer openings and entrances protected against pest entry (RED = high-risk, BLUE = maintenance).</dd>
+              <dd>The public King County dataset does not include inspector notes or comments, so Code 3200 citations are labeled &ldquo;Unspecified Pest Code&rdquo; rather than inferring a species from the general code title.</dd>
             </div>
             <div>
-              <dt>New York State DOH — Item 14A / 14B / 14C (Outside NYC)</dt>
-              <dd>County health departments across Long Island, Westchester, and Upstate NY cite Item 14 for insects, rodents, and vermin harborage.</dd>
+              <dt>New York State DOH — Item 14A, 14B, 14C, 13A (Outside NYC)</dt>
+              <dd>14A = Insects &amp; Rodents (critical), 14B = Vermin Harborage, 14C = Improper Pesticides, and 13A = Pest-Prone Garbage.</dd>
             </div>
           </dl>
         </section>
@@ -1126,7 +1326,7 @@ export function renderBoroughsHtml(snap) {
                   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;">
                     <h2 style="font-size:18px;font-weight:600;">${escapeHtml(s.boro)}</h2>
                     <span class="mono" style="font-size:13px;color:var(--text-secondary);">
-                      ${s.total} restaurants · ${s.critical} critical citations
+                      ${s.total} food establishments · ${s.critical} critical citations
                     </span>
                   </div>
                   <div class="bar-track">
@@ -1148,107 +1348,6 @@ export function renderBoroughsHtml(snap) {
           })
           .join('')}
       </section>
-    </div>
-  `;
-}
-
-export function renderArchiveHtml(list, selectedFile = null) {
-  const selected =
-    list.find((s) => s.filename === selectedFile) || list[0] || null;
-
-  return `
-    <div class="section-stack">
-      <section class="page-header">
-        <div class="page-header-copy">
-          <p class="kicker">Open JSON Datasets · NYC, NY State, Chicago &amp; Seattle</p>
-          <h1 class="page-title">Public JSON Data Exports</h1>
-          <p class="page-subtitle">
-            Download the permanent multi-region master index, the rolling 30-day dataset,
-            or daily slices grouped by inspection date.
-          </p>
-        </div>
-        <button type="button" id="refresh-archive-btn" class="btn-secondary">
-          Refresh Exports
-        </button>
-      </section>
-
-      <div class="split-grid">
-        <div class="card">
-          <div style="padding:12px 18px;border-bottom:1px solid var(--border);background:var(--bg);font-size:12px;font-weight:600;color:var(--text-secondary);">
-            Available JSON Files
-          </div>
-          ${
-            list.length === 0
-              ? `<div class="loading-box">Loading datasets...</div>`
-              : list
-                  .map(
-                    (s) => `
-                  <button type="button" class="archive-item ${
-                    selected?.filename === s.filename ? 'active' : ''
-                  }" data-archive-file="${escapeHtml(s.filename)}">
-                    <div class="mono" style="font-size:13px;font-weight:600;color:var(--text);">
-                      ${escapeHtml(s.filename)}
-                    </div>
-                    <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">
-                      ${s.totalRestaurants} establishments · ${s.totalCitations} citations ·
-                      ${escapeHtml(s.source)}
-                    </div>
-                  </button>
-                `
-                  )
-                  .join('')
-          }
-        </div>
-
-        <div class="card">
-          ${
-            selected
-              ? `
-                <div style="padding:14px 20px;border-bottom:1px solid var(--border);background:var(--bg);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
-                  <div>
-                    <div class="mono" style="font-size:13px;font-weight:600;">${escapeHtml(
-                      selected.filename
-                    )}</div>
-                    <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-                      ${selected.totalRestaurants} establishments · ${
-                        selected.totalCitations
-                      } violations
-                    </div>
-                  </div>
-                  <div style="display:flex;gap:8px;">
-                    <button type="button" id="open-archive-btn" class="btn-secondary">
-                      Open in Directory
-                    </button>
-                    <button type="button" id="download-archive-btn" class="btn-primary">
-                      Download JSON
-                    </button>
-                  </div>
-                </div>
-                <div style="padding:18px;">
-                  <pre class="code-block">${escapeHtml(
-                    JSON.stringify(
-                      {
-                        filename: selected.filename,
-                        date: selected.date,
-                        recordDate: selected.recordDate,
-                        source: selected.source,
-                        totalRestaurants: selected.totalRestaurants,
-                        totalCitations: selected.totalCitations,
-                        regionCounts: selected.regionCounts,
-                        boroughCounts: selected.boroughCounts,
-                        categoryCounts: selected.categoryCounts,
-                        sampleRecords: selected.records.slice(0, 3),
-                      },
-                      null,
-                      2
-                    )
-                  )}</pre>
-                </div>
-              `
-              : `<div class="empty-box">Select a dataset to preview and download JSON.</div>`
-          }
-        </div>
-      </div>
     </div>
   `;
 }

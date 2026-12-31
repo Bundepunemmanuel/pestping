@@ -4,7 +4,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   buildSnapshotSummary,
-  collectNycInspections,
   fetchRestaurantHistoryByCamis,
   mergeRestaurantRecords,
 } from './scripts/collect.js';
@@ -13,10 +12,10 @@ import {
   FIVE_BOROUGHS,
   REGIONS,
   boroughToSlug,
+  buildDirectorySeo,
   buildRestaurantSeo,
+  buildStaticPageSeo,
   escapeHtml,
-  regionDisplayName,
-  renderArchiveHtml,
   renderBoroughsHtml,
   renderDetailHtml,
   renderDirectoryHtml,
@@ -46,39 +45,42 @@ async function readJsonSafe(filePath) {
   }
 }
 
-async function getSnapshots(forceRefresh = false) {
+async function getSnapshots() {
   const now = Date.now();
-  if (!forceRefresh && cachedLatestSnapshot && now - lastSyncAt < 1000 * 60 * 15) {
+  if (cachedLatestSnapshot && now - lastSyncAt < 1000 * 60 * 5) {
     return {
       latest: cachedLatestSnapshot,
       master: cachedMasterSnapshot || cachedLatestSnapshot,
     };
   }
 
-  let latest = null;
-  if (!forceRefresh) {
-    const diskLatest = await readJsonSafe(path.join(DATA_DIR, 'latest.json'));
-    if (diskLatest && Array.isArray(diskLatest.records) && diskLatest.records.length > 0) {
-      latest = diskLatest;
-    }
-  }
-
-  if (!latest) {
-    latest = await collectNycInspections(30);
-  }
-
+  const diskLatest = await readJsonSafe(path.join(DATA_DIR, 'latest.json'));
   const diskMaster = await readJsonSafe(path.join(DATA_DIR, 'restaurants.json'));
+  const latestRecords = Array.isArray(diskLatest?.records) ? diskLatest.records : [];
   const existingMasterRecords = Array.isArray(diskMaster?.records)
     ? diskMaster.records
     : [];
 
+  const today = new Date().toISOString().slice(0, 10);
+  const latest =
+    diskLatest && Array.isArray(diskLatest.records)
+      ? diskLatest
+      : buildSnapshotSummary(
+          latestRecords,
+          today,
+          'NYC DOHMH · NY State DOH · Chicago CDPH · King County PH',
+          null,
+          today,
+          'data/latest.json'
+        );
+
   const mergedRecords = mergeRestaurantRecords(existingMasterRecords, latest.records);
   const master = buildSnapshotSummary(
     mergedRecords,
-    latest.date,
-    latest.source,
+    latest.date || today,
+    latest.source || 'NYC DOHMH · NY State DOH · Chicago CDPH · King County PH',
     null,
-    latest.recordDate,
+    latest.recordDate || latest.date || today,
     'data/restaurants.json'
   );
 
@@ -136,56 +138,6 @@ function getBaseUrl(req) {
   const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
   const host = req.headers['x-forwarded-host'] || req.get('host') || `localhost:${PORT}`;
   return `${proto}://${host}`;
-}
-
-function buildArchiveList(latest, master) {
-  const list = [master, latest];
-  const byInspectionDate = new Map();
-
-  for (const rec of master.records) {
-    const dateMap = new Map();
-    for (const v of rec.violations) {
-      if (!dateMap.has(v.inspectionDate)) {
-        dateMap.set(v.inspectionDate, []);
-      }
-      dateMap.get(v.inspectionDate).push(v);
-    }
-
-    for (const [inspDate, violations] of dateMap.entries()) {
-      if (!byInspectionDate.has(inspDate)) {
-        byInspectionDate.set(inspDate, []);
-      }
-      const criticalCount = violations.filter((v) => v.criticalFlag === 'Critical').length;
-      const primary =
-        violations.find((v) => v.criticalFlag === 'Critical') || violations[0];
-      byInspectionDate.get(inspDate).push({
-        ...rec,
-        latestInspectionDate: inspDate,
-        latestScore: primary?.score ?? rec.latestScore,
-        latestGrade: primary?.grade ?? rec.latestGrade,
-        primaryCategory: primary?.category ?? rec.primaryCategory,
-        violationCount: violations.length,
-        criticalCount,
-        violations,
-      });
-    }
-  }
-
-  const dailySnapshots = Array.from(byInspectionDate.entries())
-    .sort((a, b) => b[0].localeCompare(a[0]))
-    .slice(0, 14)
-    .map(([inspDate, recs]) =>
-      buildSnapshotSummary(
-        recs,
-        inspDate,
-        master.source,
-        inspDate,
-        master.recordDate,
-        `inspection-date/${inspDate}.json`
-      )
-    );
-
-  return [...list, ...dailySnapshots];
 }
 
 async function renderPageShell({
@@ -273,14 +225,15 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.get('/api/inspections', async (req, res) => {
-  const forceRefresh = req.query.refresh === '1';
-  const { latest, master } = await getSnapshots(forceRefresh);
-  res.json({ latest, totalIndexed: master.totalRestaurants });
+  if (req.query.refresh !== undefined) {
+    return res.status(403).json({ error: 'Public data sync is disabled.' });
+  }
+  const { latest, master } = await getSnapshots();
+  return res.json({ latest, totalIndexed: master.totalRestaurants });
 });
 
-app.get('/api/archive', async (_req, res) => {
-  const { latest, master } = await getSnapshots(false);
-  res.json({ snapshots: buildArchiveList(latest, master) });
+app.all(['/api/sync', '/api/refresh', '/api/collect'], (_req, res) => {
+  res.status(403).json({ error: 'Public data sync is disabled.' });
 });
 
 app.get('/api/restaurants/:slug', async (req, res) => {
@@ -358,13 +311,11 @@ app.use(express.static(PUBLIC_DIR, { index: false }));
 app.get('/', async (req, res) => {
   const { latest } = await getSnapshots(false);
   const baseUrl = getBaseUrl(req);
-  const title = 'PestPing — US Restaurant Pest Inspection Directory';
-  const description =
-    'Search restaurants recently cited for rats, mice, roaches, flies, or vermin harborage using free daily public health inspection records across NYC, NY State, Chicago, and Seattle.';
+  const seo = buildDirectorySeo({ snapshot: latest });
 
   const html = await renderPageShell({
-    title,
-    description,
+    title: seo.title,
+    description: seo.description,
     canonicalUrl: `${baseUrl}/`,
     robots: 'index, follow',
     jsonLd: {
@@ -373,7 +324,7 @@ app.get('/', async (req, res) => {
       name: 'PestPing',
       applicationCategory: 'ReferenceApplication',
       operatingSystem: 'All',
-      description,
+      description: seo.description,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     },
     ssrHtml: renderDirectoryHtml(latest),
@@ -385,21 +336,18 @@ app.get(['/nyc', '/ny-state', '/chicago', '/seattle'], async (req, res) => {
   const regionId = req.path.replace(/^\//, '');
   const { latest } = await getSnapshots(false);
   const baseUrl = getBaseUrl(req);
-  const label = regionDisplayName(regionId);
-  const count = latest.records.filter((r) => (r.region || 'nyc') === regionId).length;
-  const title = `${label} Restaurant Pest Citations (${count} Cited) — PestPing`;
-  const description = `Browse ${count} restaurants and food establishments in ${label} recently cited by public health inspectors for rodents, roaches, flies, or vermin harborage.`;
+  const seo = buildDirectorySeo({ selectedRegion: regionId, snapshot: latest });
 
   const html = await renderPageShell({
-    title,
-    description,
+    title: seo.title,
+    description: seo.description,
     canonicalUrl: `${baseUrl}/${regionId}`,
     robots: 'index, follow',
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
-      name: title,
-      description,
+      name: seo.title,
+      description: seo.description,
       url: `${baseUrl}/${regionId}`,
     },
     ssrHtml: renderDirectoryHtml(latest, {
@@ -412,20 +360,18 @@ app.get(['/nyc', '/ny-state', '/chicago', '/seattle'], async (req, res) => {
 app.get('/boroughs', async (req, res) => {
   const { latest } = await getSnapshots(false);
   const baseUrl = getBaseUrl(req);
-  const title = 'Pest Citations by US Region & NYC Borough — PestPing';
-  const description =
-    'Compare active restaurant pest citations across New York City, New York State counties, Chicago, and Seattle / King County over the last 30 days.';
+  const seo = buildStaticPageSeo('boroughs');
 
   const html = await renderPageShell({
-    title,
-    description,
+    title: seo.title,
+    description: seo.description,
     canonicalUrl: `${baseUrl}/boroughs`,
     robots: 'index, follow',
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
-      name: title,
-      description,
+      name: seo.title,
+      description: seo.description,
       url: `${baseUrl}/boroughs`,
     },
     ssrHtml: renderBoroughsHtml(latest),
@@ -435,20 +381,18 @@ app.get('/boroughs', async (req, res) => {
 
 app.get('/nyc-grading-guide', async (req, res) => {
   const baseUrl = getBaseUrl(req);
-  const title = 'Restaurant Grading & Pest Violation Guide — PestPing';
-  const description =
-    'Reference guide to restaurant health grading and pest violation codes across NYC DOHMH, Chicago CDPH, Seattle / King County, and New York State DOH.';
+  const seo = buildStaticPageSeo('guide');
 
   const html = await renderPageShell({
-    title,
-    description,
+    title: seo.title,
+    description: seo.description,
     canonicalUrl: `${baseUrl}/nyc-grading-guide`,
     robots: 'index, follow',
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'WebPage',
-      name: title,
-      description,
+      name: seo.title,
+      description: seo.description,
       url: `${baseUrl}/nyc-grading-guide`,
     },
     ssrHtml: renderGuideHtml(),
@@ -477,29 +421,29 @@ app.get('/borough/:slug', async (req, res) => {
   }
 
   const { latest } = await getSnapshots(false);
-  const boroCount = latest.records.filter(
-    (r) => (r.region || 'nyc') === 'nyc' && r.boro === boro
-  ).length;
-  const title = `${boro} Restaurant Pest Citations (${boroCount} Cited) — PestPing`;
-  const description = `Browse ${boroCount} restaurants in ${boro}, NY recently cited by NYC DOHMH inspectors for rats, mice, roaches, flies, or vermin harborage.`;
+  const seo = buildDirectorySeo({
+    selectedRegion: 'nyc',
+    selectedBorough: boro,
+    snapshot: latest,
+  });
 
   const html = await renderPageShell({
-    title,
-    description,
+    title: seo.title,
+    description: seo.description,
     canonicalUrl: `${baseUrl}/borough/${boroughToSlug(boro)}`,
     robots: 'index, follow',
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
-      name: title,
-      description,
+      name: seo.title,
+      description: seo.description,
       url: `${baseUrl}/borough/${boroughToSlug(boro)}`,
     },
     ssrHtml: renderDirectoryHtml(latest, {
       selectedRegion: 'nyc',
       selectedBorough: boro,
-      headingOverride: `${boro} Restaurant Pest Citations`,
-      subtitleOverride: `Public NYC DOHMH inspection records for ${boro} restaurants cited in the last 30 days for pest or vermin violations.`,
+      headingOverride: `${boro} Food Establishment Pest Citations`,
+      subtitleOverride: `Public NYC DOHMH inspection records for ${boro} food establishments cited in the last 30 days for pest or vermin violations.`,
     }),
   });
   return res.type('html').send(html);
@@ -537,22 +481,6 @@ app.get('/restaurant/:slug', async (req, res) => {
     ssrHtml: renderDetailHtml(record, master.records, false),
   });
   return res.type('html').send(html);
-});
-
-app.get('/archive', async (req, res) => {
-  const { latest, master } = await getSnapshots(false);
-  const baseUrl = getBaseUrl(req);
-  const list = buildArchiveList(latest, master);
-
-  const html = await renderPageShell({
-    title: 'Public JSON Data Exports — PestPing',
-    description: 'Download NYC DOHMH pest inspection datasets in JSON format.',
-    canonicalUrl: `${baseUrl}/archive`,
-    robots: 'noindex, follow',
-    jsonLd: {},
-    ssrHtml: renderArchiveHtml(list, 'data/restaurants.json'),
-  });
-  res.type('html').send(html);
 });
 
 app.use(async (req, res) => {
