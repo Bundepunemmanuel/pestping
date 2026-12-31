@@ -195,6 +195,13 @@ async function renderPageShell({
   ssrHtml,
 }) {
   const template = await getIndexTemplate();
+  let ogImageUrl = '/og-image.jpg';
+  try {
+    ogImageUrl = `${new URL(canonicalUrl).origin}/og-image.jpg`;
+  } catch {
+    ogImageUrl = '/og-image.jpg';
+  }
+
   return template
     .replace(
       /<meta\s+name="robots"\s+content="[\s\S]*?"\s*\/>/i,
@@ -212,6 +219,14 @@ async function renderPageShell({
     .replace(
       /<meta\s+property="og:description"\s+content="[\s\S]*?"\s*\/>/i,
       `<meta property="og:description" content="${escapeHtml(description)}" />`
+    )
+    .replace(
+      /<meta\s+property="og:image"\s+content="[\s\S]*?"\s*\/>/i,
+      `<meta property="og:image" content="${escapeHtml(ogImageUrl)}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:image"\s+content="[\s\S]*?"\s*\/>/i,
+      `<meta name="twitter:image" content="${escapeHtml(ogImageUrl)}" />`
     )
     .replace(
       /<meta\s+name="twitter:title"\s+content="[\s\S]*?"\s*\/>/i,
