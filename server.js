@@ -11,9 +11,11 @@ import {
 import {
   BOROUGH_SLUGS,
   FIVE_BOROUGHS,
+  REGIONS,
   boroughToSlug,
   buildRestaurantSeo,
   escapeHtml,
+  regionDisplayName,
   renderArchiveHtml,
   renderBoroughsHtml,
   renderDetailHtml,
@@ -316,6 +318,11 @@ app.get('/sitemap.xml', async (req, res) => {
       lastmod: master.latestInspectionDate || master.date,
       priority: '0.8',
     },
+    ...REGIONS.filter((r) => r.id !== 'All').map((reg) => ({
+      loc: `${baseUrl}${reg.path}`,
+      lastmod: master.latestInspectionDate || master.date,
+      priority: '0.9',
+    })),
     ...FIVE_BOROUGHS.map((boro) => ({
       loc: `${baseUrl}/borough/${boroughToSlug(boro)}`,
       lastmod: master.latestInspectionDate || master.date,
@@ -351,9 +358,9 @@ app.use(express.static(PUBLIC_DIR, { index: false }));
 app.get('/', async (req, res) => {
   const { latest } = await getSnapshots(false);
   const baseUrl = getBaseUrl(req);
-  const title = 'PestPing — NYC Restaurant Pest Inspection Directory';
+  const title = 'PestPing — US Restaurant Pest Inspection Directory';
   const description =
-    'Search New York City restaurants recently cited for rats, mice, roaches, flies, or vermin harborage using free daily NYC DOHMH inspection records.';
+    'Search restaurants recently cited for rats, mice, roaches, flies, or vermin harborage using free daily public health inspection records across NYC, NY State, Chicago, and Seattle.';
 
   const html = await renderPageShell({
     title,
@@ -374,12 +381,40 @@ app.get('/', async (req, res) => {
   res.type('html').send(html);
 });
 
+app.get(['/nyc', '/ny-state', '/chicago', '/seattle'], async (req, res) => {
+  const regionId = req.path.replace(/^\//, '');
+  const { latest } = await getSnapshots(false);
+  const baseUrl = getBaseUrl(req);
+  const label = regionDisplayName(regionId);
+  const count = latest.records.filter((r) => (r.region || 'nyc') === regionId).length;
+  const title = `${label} Restaurant Pest Citations (${count} Cited) — PestPing`;
+  const description = `Browse ${count} restaurants and food establishments in ${label} recently cited by public health inspectors for rodents, roaches, flies, or vermin harborage.`;
+
+  const html = await renderPageShell({
+    title,
+    description,
+    canonicalUrl: `${baseUrl}/${regionId}`,
+    robots: 'index, follow',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: title,
+      description,
+      url: `${baseUrl}/${regionId}`,
+    },
+    ssrHtml: renderDirectoryHtml(latest, {
+      selectedRegion: regionId,
+    }),
+  });
+  res.type('html').send(html);
+});
+
 app.get('/boroughs', async (req, res) => {
   const { latest } = await getSnapshots(false);
   const baseUrl = getBaseUrl(req);
-  const title = 'NYC Restaurant Pest Citations by Borough — PestPing';
+  const title = 'Pest Citations by US Region & NYC Borough — PestPing';
   const description =
-    'Compare NYC restaurant pest citations across Manhattan, Brooklyn, Queens, Bronx, and Staten Island from the last 30 days of public DOHMH inspection records.';
+    'Compare active restaurant pest citations across New York City, New York State counties, Chicago, and Seattle / King County over the last 30 days.';
 
   const html = await renderPageShell({
     title,
@@ -400,9 +435,9 @@ app.get('/boroughs', async (req, res) => {
 
 app.get('/nyc-grading-guide', async (req, res) => {
   const baseUrl = getBaseUrl(req);
-  const title = 'NYC Restaurant Grading & Pest Violation Guide — PestPing';
+  const title = 'Restaurant Grading & Pest Violation Guide — PestPing';
   const description =
-    'Reference guide to NYC DOHMH restaurant letter grades (A, B, C, Z, P), inspection point totals, and pest violation codes 04K through 08C.';
+    'Reference guide to restaurant health grading and pest violation codes across NYC DOHMH, Chicago CDPH, Seattle / King County, and New York State DOH.';
 
   const html = await renderPageShell({
     title,
@@ -442,7 +477,9 @@ app.get('/borough/:slug', async (req, res) => {
   }
 
   const { latest } = await getSnapshots(false);
-  const boroCount = latest.records.filter((r) => r.boro === boro).length;
+  const boroCount = latest.records.filter(
+    (r) => (r.region || 'nyc') === 'nyc' && r.boro === boro
+  ).length;
   const title = `${boro} Restaurant Pest Citations (${boroCount} Cited) — PestPing`;
   const description = `Browse ${boroCount} restaurants in ${boro}, NY recently cited by NYC DOHMH inspectors for rats, mice, roaches, flies, or vermin harborage.`;
 
@@ -459,6 +496,7 @@ app.get('/borough/:slug', async (req, res) => {
       url: `${baseUrl}/borough/${boroughToSlug(boro)}`,
     },
     ssrHtml: renderDirectoryHtml(latest, {
+      selectedRegion: 'nyc',
       selectedBorough: boro,
       headingOverride: `${boro} Restaurant Pest Citations`,
       subtitleOverride: `Public NYC DOHMH inspection records for ${boro} restaurants cited in the last 30 days for pest or vermin violations.`,
