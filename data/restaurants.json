@@ -6,7 +6,7 @@
   "filename": "data/restaurants.json",
   "source": "NYC DOHMH · Chicago CDPH · King County PH · NY State DOH",
   "totalRestaurants": 1224,
-  "totalCitations": 2284,
+  "totalCitations": 2256,
   "regionCounts": {
     "nyc": 728,
     "chicago": 136,
@@ -21,16 +21,16 @@
     "Staten Island": 17
   },
   "categoryCounts": {
-    "Rats": 84,
-    "Mice": 326,
-    "Roaches": 154,
-    "Flies": 344,
+    "Rats": 82,
+    "Mice": 323,
+    "Roaches": 145,
+    "Flies": 341,
     "Live Animals": 11,
-    "Vermin Harborage": 858,
+    "Vermin Harborage": 854,
     "Pest-Prone Garbage": 44,
     "Improper Pesticides": 157,
     "Insects & Rodents": 226,
-    "Unspecified Pest Code": 80
+    "Unspecified Pest Code": 73
   },
   "records": [
     {
@@ -51,31 +51,9 @@
       "latestGrade": "Fail",
       "primaryCategory": "Roaches",
       "primaryCode": "CDPH-38",
-      "violationCount": 3,
-      "criticalCount": 3,
+      "violationCount": 1,
+      "criticalCount": 1,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Roaches",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED APPROXIMATELY 4 LIVE ROACHES IN REAR PREP AREA INSIDE OF MICROWAVE, ON PREP TABLES HOLDING MICROWAVES, ON TOP OF MICROWAVES, AND ON WALL. INSTRUCTED TO CONSULT PEST CONTROL AS ADDITIONAL SERVICES ARE NEEDED TO MINIMIZE OR ELIMINATE ACTIVITY PRIOR TO RE-INSPECTION. PRIORITY FOUNDATION VIOLATION #7-38-020(A). CIT...",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-29",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Complaint"
-        },
-        {
-          "code": "CDPH-38",
-          "category": "Vermin Harborage",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED A 1/4\" GAP AT THE ALONG LONG EDGES OF THE REAR EXIT DOOR. MUST PROVIDE A TIGHT-FITTING SEAL AT ALL OUTER OPENINGS TO PREVENT THE ENTRY OF PESTS.",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-29",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Complaint"
-        },
         {
           "code": "CDPH-38",
           "category": "Roaches",
@@ -779,22 +757,11 @@
       "latestInspectionDate": "2026-12-28",
       "latestScore": null,
       "latestGrade": "Pass",
-      "primaryCategory": "Roaches",
+      "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-38",
-      "violationCount": 2,
-      "criticalCount": 1,
+      "violationCount": 1,
+      "criticalCount": 0,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Roaches",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED DEAD ROACHES IN CORNERS NEAR BATHROOM DOOR, NEAR REAR ENTRANCE TO PREP AREA, IN REAR PREP AREA UNDER THREE COMPARTMENT SINK AND NEAR REAR EXIT DOOR. INSTRUCTED TO REMOVE, DETAIL CLEAN, SANITIZE, AND MAINTAIN.",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-28",
-          "action": "Pass (Risk 1 (High))",
-          "score": null,
-          "grade": "Pass",
-          "inspectionType": "Canvass"
-        },
         {
           "code": "CDPH-38",
           "category": "Vermin Harborage",
@@ -826,20 +793,9 @@
       "latestGrade": "Fail",
       "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-38",
-      "violationCount": 2,
+      "violationCount": 1,
       "criticalCount": 1,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Unspecified Pest Code",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED NO CURRENT PEST CONTROL LOGBOOK ON THE PREMISES. INSTRUCTED PERSON IN CHARGE THAT A LICENSED PEST CONTROL COMPANY AND OPERATOR MUST PROVIDE AT LEAST 2 PEST INSPECTIONS A YEAR AND THE REPORTS MUST BE MAINTAINED IN THE LOGBOOK ON SITE. INSTRUCTED TO PROVIDE A CURRENT PEST CONTROL LOGBOOK AND PEST INSPECTION REPOR...",
-          "criticalFlag": "Not Critical",
-          "inspectionDate": "2026-12-28",
-          "action": "Fail (Risk 3 (Low))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "License"
-        },
         {
           "code": "CDPH-38",
           "category": "Vermin Harborage",
@@ -950,8 +906,8 @@
       "latestGrade": "Fail",
       "primaryCategory": "Mice",
       "primaryCode": "CDPH-38",
-      "violationCount": 8,
-      "criticalCount": 8,
+      "violationCount": 6,
+      "criticalCount": 6,
       "violations": [
         {
           "code": "CDPH-38",
@@ -974,17 +930,6 @@
           "score": null,
           "grade": "Fail",
           "inspectionType": "Complaint Re-Inspection"
-        },
-        {
-          "code": "CDPH-38",
-          "category": "Mice",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED RODENT (MICE) INFESTATION THROUGHOUT THE STORE. OVER 600 MICE DROPPINGS SCATTERED THROUGHOUT THE FACILITY IN THE FOLLOWING AREAS: ON AND UNDERNEATH FOOD DISPLAY SHELVINGS, STORAGE SHELVING, INSIDE REAR STORAGE ROOM UNDERNEATH FOOD STORAGE SHELVING AND CARTS, INSIDE UTILITY ROOM AND THROUGHOUT REAR FOOD STORAGE ...",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-09",
-          "action": "Fail (Risk 3 (Low))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Complaint"
         },
         {
           "code": "CDPH-38",
@@ -1012,17 +957,6 @@
           "code": "CDPH-49",
           "category": "Mice",
           "description": "49. NON-FOOD/FOOD CONTACT SURFACES CLEAN - Comments: OBSERVED DIRT, FOOD DEBRIS AND MICE DROPPINGS ON DISPLAY STORAGE DISPLAY SHELVINGS THROUGHOUT THE STORE. MUST CLEAN AND SANITIZE AND MAINTAIN AT ALL TIMES.",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-09",
-          "action": "Fail (Risk 3 (Low))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Complaint"
-        },
-        {
-          "code": "CDPH-55",
-          "category": "Mice",
-          "description": "55. PHYSICAL FACILITIES INSTALLED, MAINTAINED & CLEAN - Comments: OBSERVED DIRT, LITTER AND DEBRIS AND MICE DROPPINGS ON FLOORS IN FRONT AND REAR DISPLAY SHELVING, INSIDE REAR FOOD STORAGE ROOM, INSIDE UTILITY ROOMS AND THROUGHOUT REAR STORAGE AREA. MUST CLEAN AND MAINTAIN. OBSERVED DIRT AND FOOD DEBRIS ON WALLS INSIDE UTILITY ROOM LOCATED ON REAR OF BUSINESS. MUST CLEAN AND...",
           "criticalFlag": "Critical",
           "inspectionDate": "2026-12-09",
           "action": "Fail (Risk 3 (Low))",
@@ -5950,22 +5884,11 @@
       "latestInspectionDate": "2026-12-22",
       "latestScore": null,
       "latestGrade": "Pass",
-      "primaryCategory": "Roaches",
+      "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-38",
-      "violationCount": 5,
-      "criticalCount": 4,
+      "violationCount": 2,
+      "criticalCount": 1,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Roaches",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: 6-501.112 OBSERVED SEVERAL DEAD ROACHES INSIDE CABINETS IN BEVERAGE AREA. INSTRUCTED MANAGER TO REMOVE ALL DEAD INSECTS IN ALL AREAS.",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-22",
-          "action": "Pass (Risk 1 (High))",
-          "score": null,
-          "grade": "Pass",
-          "inspectionType": "Canvass Re-Inspection"
-        },
         {
           "code": "CDPH-38",
           "category": "Vermin Harborage",
@@ -5976,28 +5899,6 @@
           "score": null,
           "grade": "Pass",
           "inspectionType": "Canvass Re-Inspection"
-        },
-        {
-          "code": "CDPH-38",
-          "category": "Roaches",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED LIVE ROACH CRAWLING ON WALL UNDER EQUIPMENT IN DISHWASHING AREA BEHIND SERVING LINE. INSTRUCTED MANAGER TO CALL AN EXTERMINATOR FOR SERVICE, CLEAN AND SANITIZE ALL AREAS. PRIORITY FOUNDATION 7-38-020(A) CITATION ISSUED",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-17",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Canvass"
-        },
-        {
-          "code": "CDPH-38",
-          "category": "Roaches",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED SEVERAL DEAD ROACHES INSIDE CABINETS IN BEVERAGE AREA. INSTRUCTED MANAGER TO REMOVE ALL DEAD INSECTS IN ALL AREAS.",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-17",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Canvass"
         },
         {
           "code": "CDPH-38",
@@ -8615,22 +8516,11 @@
       "latestInspectionDate": "2026-12-21",
       "latestScore": null,
       "latestGrade": "Pass",
-      "primaryCategory": "Roaches",
+      "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-38",
-      "violationCount": 5,
-      "criticalCount": 4,
+      "violationCount": 2,
+      "criticalCount": 1,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Roaches",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED ROACH CARCASSES UNDERNEATH AND NEAR EQUIPMENT IN KITCHEN AND IN REAR AREA. INSTRUCTED MANAGER TO REMOVE ROACH CARCASSES.",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-21",
-          "action": "Pass (Risk 1 (High))",
-          "score": null,
-          "grade": "Pass",
-          "inspectionType": "Canvass Re-Inspection"
-        },
         {
           "code": "CDPH-38",
           "category": "Vermin Harborage",
@@ -8641,28 +8531,6 @@
           "score": null,
           "grade": "Pass",
           "inspectionType": "Canvass Re-Inspection"
-        },
-        {
-          "code": "CDPH-38",
-          "category": "Roaches",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED 2 LIVE COCKROACHES ON TOP OF THE STEAM TABLE WHERE HOT FOOD IS STORED AND UNDERNEATH THE STEAM TABLE ON THE FLOOR OF THE FOOD PREP AREA. ADDITIONAL PEST CONTROL SERVICE IS NEEDED TO ELIMINATE THE PEST ACTIVITY THROUGHOUT. PRIORITY FOUNDATION VIOLATION 7-38-020(A). CITATION ISSUED.",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-07",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Canvass"
-        },
-        {
-          "code": "CDPH-38",
-          "category": "Roaches",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED DEAD COCKROACHES ON THE FLOOR OF THE PREP AREA, DISHWASHING AREA, AND IN THE BASEMENT STORAGE ROOM. MANAGEMENT INSTRUCTED TO CLEAN AND REMOVE ALL DEAD INSECTS.",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-07",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Canvass"
         },
         {
           "code": "CDPH-38",
@@ -12612,8 +12480,8 @@
       "latestGrade": "Pass",
       "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-38",
-      "violationCount": 3,
-      "criticalCount": 2,
+      "violationCount": 2,
+      "criticalCount": 1,
       "violations": [
         {
           "code": "CDPH-38",
@@ -12625,17 +12493,6 @@
           "score": null,
           "grade": "Pass",
           "inspectionType": "Canvass Re-Inspection"
-        },
-        {
-          "code": "CDPH-38",
-          "category": "Flies",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED APPROXIMATELY 55 OR MORE SMALL BLACK LIVE FLIES ON PREMISE IN THE FOLLOWING AREAS... STANDING ON WALL AND EQUIPMENT IN BAR, DINING ROOM WALLS, ON PREP TABLES, FLYING THROUGHOUT FRONT AND REAR PREP/DISHWASHING AREA. IN REAR STORAGE AREA ON BULK BINS OF WORKING INGREDIENTS. INSTRUCTED TO CONTACT PEST CONTROL PROF...",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-07",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Canvass"
         },
         {
           "code": "CDPH-38",
@@ -12847,22 +12704,11 @@
       "latestInspectionDate": "2026-12-17",
       "latestScore": null,
       "latestGrade": "Fail",
-      "primaryCategory": "Flies",
+      "primaryCategory": "Roaches",
       "primaryCode": "CDPH-38",
-      "violationCount": 3,
-      "criticalCount": 3,
+      "violationCount": 2,
+      "criticalCount": 2,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Flies",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED MORE THAN 20 SMALL FLIES THROUGHOUT KITCHEN IN INCLUDING IN DISH AREA AND IN DRY STORAGE AREA. INSTRUCTED MANAGER TO MINIMIZE SMALL FLY ACTIVITY. PRIORITY FOUNDATION VIOLATION 7-38-020(A) CITATION ISSUED.",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-17",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Canvass"
-        },
         {
           "code": "CDPH-38",
           "category": "Roaches",
@@ -16081,20 +15927,9 @@
       "latestGrade": "Fail",
       "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-38",
-      "violationCount": 2,
+      "violationCount": 1,
       "criticalCount": 1,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Unspecified Pest Code",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED NO PEST CONTROL LOGBOOK AT THE TIME OF THE INSPECTION. INSTRUCTED TO PROVIDE A PEST CONTROL LOGBOOK WITH UP-TO-DATE RECORD OF VISITS AND A COPY OF SERVICE TICKET THAT SETS FORTH PEST CONTROL IDPH LICENSE NUMBER. MUST PROVIDE AND MAINTAIN ALL REQUIRED PEST CONTROL RECORDS AND DOCUMENTS. PRIORITY FOUNDATION VIOLA...",
-          "criticalFlag": "Not Critical",
-          "inspectionDate": "2026-12-16",
-          "action": "Fail (Risk 2 (Medium))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "License"
-        },
         {
           "code": "CDPH-38",
           "category": "Vermin Harborage",
@@ -19369,20 +19204,9 @@
       "latestGrade": "Fail",
       "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-38",
-      "violationCount": 3,
+      "violationCount": 2,
       "criticalCount": 2,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Unspecified Pest Code",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED NO PEST CONTROL LOGBOOK OR SERVICE REPORTS AT TIME OF LICENSE INSPECTION. INSTRUCTED TO PROVIDE WITH IDPH LICENSE NUMBER. MUST MAINTAIN ALL REQUIRED PEST CONTROL RECORDS AND DOCUMENTS. PRIORITY FOUNDATION VIOLATION. CITATION ISSUED 7-38-020 (C)",
-          "criticalFlag": "Not Critical",
-          "inspectionDate": "2026-12-15",
-          "action": "Fail (Risk 3 (Low))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "License"
-        },
         {
           "code": "CDPH-38",
           "category": "Vermin Harborage",
@@ -19459,20 +19283,9 @@
       "latestGrade": "Fail",
       "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-38",
-      "violationCount": 3,
+      "violationCount": 2,
       "criticalCount": 2,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Unspecified Pest Code",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED NO PEST CONTROL LOGBOOK OR SERVICE REPORTS AT TIME OF LICENSE INSPECTION. INSTRUCTED TO PROVIDE WITH IDPH LICENSE NUMBER. MUST MAINTAIN ALL REQUIRED PEST CONTROL RECORDS AND DOCUMENTS. PRIORITY FOUNDATION VIOLATION. CITATION ISSUED 7-38-020 (C)",
-          "criticalFlag": "Not Critical",
-          "inspectionDate": "2026-12-15",
-          "action": "Fail (Risk 3 (Low))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "License"
-        },
         {
           "code": "CDPH-38",
           "category": "Vermin Harborage",
@@ -22889,33 +22702,11 @@
       "latestInspectionDate": "2026-12-14",
       "latestScore": null,
       "latestGrade": "Fail",
-      "primaryCategory": "Vermin Harborage",
+      "primaryCategory": "Flies",
       "primaryCode": "CDPH-38",
-      "violationCount": 3,
-      "criticalCount": 2,
+      "violationCount": 1,
+      "criticalCount": 1,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Unspecified Pest Code",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: NO PROOF OF PEST CONTROL OR PEST CONTROL LOGBOOK AT TIME OF INSPECTION. INSTRUCTED TO CONTACT PEST CONTROL FOR SERVICE AND TO OBTAIN A COMPLETE LOGBOOK. PRIORITY FOUNDATION 7-38-020(C) NO CITATION ISSUED",
-          "criticalFlag": "Not Critical",
-          "inspectionDate": "2026-12-14",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "License"
-        },
-        {
-          "code": "CDPH-38",
-          "category": "Vermin Harborage",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: REAR DOOR NOT RODENT PROOFED. GAP AT BOTTOM OF DOOR. INSTRUCTED TO CORRECT AND MAINTAIN",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-14",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "License"
-        },
         {
           "code": "CDPH-38",
           "category": "Flies",
@@ -23001,22 +22792,11 @@
       "latestInspectionDate": "2026-12-14",
       "latestScore": null,
       "latestGrade": "Fail",
-      "primaryCategory": "Rats",
+      "primaryCategory": "Roaches",
       "primaryCode": "CDPH-38",
-      "violationCount": 2,
-      "criticalCount": 2,
+      "violationCount": 1,
+      "criticalCount": 1,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Rats",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED OVER 200 MICE DROPPINGS SCATTERED ON SHELVING UNITS, LEDGES AND ON FLOOR ALONG WALLS AND CORNERS UNDER FRONT SERVING AREA, ON BOTTOM OF STEAM TABLES, HOT HOLDING UNITS, SURFACES OF COOKING EQUIPMENT, INSIDE FRYER CABINETS IN PREP AREA, ON FLOOR, PALLETS AND BOXES IN REAR STORAGE AREA, ON BOTTOM SURFACES OF TABL...",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-14",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Short Form Complaint"
-        },
         {
           "code": "CDPH-38",
           "category": "Roaches",
@@ -28509,8 +28289,8 @@
       "latestGrade": "Pass",
       "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-38",
-      "violationCount": 3,
-      "criticalCount": 2,
+      "violationCount": 2,
+      "criticalCount": 1,
       "violations": [
         {
           "code": "CDPH-38",
@@ -28522,17 +28302,6 @@
           "score": null,
           "grade": "Pass",
           "inspectionType": "Complaint Re-Inspection"
-        },
-        {
-          "code": "CDPH-38",
-          "category": "Vermin Harborage",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED OPENING AT BASE OF OUTER FRONT ENTRANCE DOOR. INSTRUCTED TO SEAL ALL OUTER OPENINGS TO PREVENT PEST ENTRANCE.",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-02",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Complaint"
         },
         {
           "code": "CDPH-38",
@@ -28665,22 +28434,11 @@
       "latestInspectionDate": "2026-12-10",
       "latestScore": null,
       "latestGrade": "Pass",
-      "primaryCategory": "Vermin Harborage",
+      "primaryCategory": "Unspecified Pest Code",
       "primaryCode": "CDPH-55",
-      "violationCount": 4,
+      "violationCount": 3,
       "criticalCount": 2,
       "violations": [
-        {
-          "code": "CDPH-55",
-          "category": "Vermin Harborage",
-          "description": "55. PHYSICAL FACILITIES INSTALLED, MAINTAINED & CLEAN - Comments: 6-501.114 OBSERVED UNUSED EQUIPMENT, CRATES, BOARDS, OUTSIDE. INSTRUCTED MANAGER TO REMOVE ALL UNUSED ITEMS TO PREVENT PEST HARBORAGE. OBSERVED EMPLOYEE COATS, BACKPACKS, FOOD ITEMS STORED NEXT AND ON TOP OF FOOD ITEMS USED FOR RETAIL SALE. INSTRUCTED MANAGER TO PROVIDE SEPARATE AREA FOR EMPLOYEE BELONGINGS.",
-          "criticalFlag": "Not Critical",
-          "inspectionDate": "2026-12-10",
-          "action": "Pass (Risk 1 (High))",
-          "score": null,
-          "grade": "Pass",
-          "inspectionType": "Complaint Re-Inspection"
-        },
         {
           "code": "CDPH-55",
           "category": "Unspecified Pest Code",
@@ -31008,22 +30766,11 @@
       "latestInspectionDate": "2026-12-09",
       "latestScore": null,
       "latestGrade": "Fail",
-      "primaryCategory": "Rats",
+      "primaryCategory": "Roaches",
       "primaryCode": "CDPH-38",
-      "violationCount": 3,
-      "criticalCount": 3,
+      "violationCount": 2,
+      "criticalCount": 2,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Rats",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED LIVE ROACH CRAWLING ON WALL NEAR 3-COMPARTMENT SINK. OBSERVED OVER 20 RAT DROPPINGS SCATTERED ON FLOOR, SHELVES, AND EQUIPMENT IN BASEMENT STORAGE AREA. INSTRUCTED MANAGER TO CALL AN EXTERMINATOR FOR SERVICE, CLEAN AND SANITIZE ALL AREAS. PRIORITY FOUNDATION 7-38-020(A) CITATION ISSUED",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-09",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Canvass"
-        },
         {
           "code": "CDPH-38",
           "category": "Roaches",
@@ -31100,20 +30847,9 @@
       "latestGrade": "Fail",
       "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-55",
-      "violationCount": 2,
+      "violationCount": 1,
       "criticalCount": 1,
       "violations": [
-        {
-          "code": "CDPH-55",
-          "category": "Unspecified Pest Code",
-          "description": "55. PHYSICAL FACILITIES INSTALLED, MAINTAINED & CLEAN - Comments: OBSERVED SOILED MOP HEAD STORED ON FLOOR IN REAR PREP AREA. INSTRUCTED MANAGER TO PROPERLY HANG MOP TO DRY TO PREVENT INSECT BREEDING.",
-          "criticalFlag": "Not Critical",
-          "inspectionDate": "2026-12-09",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Complaint"
-        },
         {
           "code": "CDPH-55",
           "category": "Vermin Harborage",
@@ -34333,22 +34069,11 @@
       "latestInspectionDate": "2026-12-08",
       "latestScore": null,
       "latestGrade": "Fail",
-      "primaryCategory": "Mice",
+      "primaryCategory": "Vermin Harborage",
       "primaryCode": "CDPH-38",
-      "violationCount": 2,
-      "criticalCount": 2,
+      "violationCount": 1,
+      "criticalCount": 1,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Mice",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: OBSERVED EVIDENCE OF RODENT ACTIVITY ON THE PREMISES. OBSERVED APPROX. 25 MOUSE DROPPINGS LOCATED IN THE BASEMENT STORAGE ROOM, TOP OF THE BASEMENT STAIRCASE AND INFANT ROOM. OBSERVED 4 MOUSE DROPPINGS AT THE TOP OF THE STAIRCASE TO THE BASEMENT, 10 DROPPINGS ALONG THE WALLS AND BEHIND STORAGE SHELVES IN THE BASEMENT ST...",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-08",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "License"
-        },
         {
           "code": "CDPH-38",
           "category": "Vermin Harborage",
@@ -38192,22 +37917,11 @@
       "latestInspectionDate": "2026-12-07",
       "latestScore": null,
       "latestGrade": "Fail",
-      "primaryCategory": "Flies",
+      "primaryCategory": "Unspecified Pest Code",
       "primaryCode": "CDPH-38",
-      "violationCount": 2,
-      "criticalCount": 1,
+      "violationCount": 1,
+      "criticalCount": 0,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Flies",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: PEST ACTIVITY NOTED DURING COMPLAINT INSPECTION. OBSERVED 50-60 SMALL FLYING INSECTS IN MAIN PREP AREA, FRONT BAR AREA, BOTH DINING AREAS, BOTH BATHROOMS, MOP ROOM, AND WAIT STATION ROOM. INSTRUCTED TO CONTACT PEST CONTROL FOR SERVICE. PRIORITY FOUNDATION 7-38-020(A) CITATION ISSUED",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-07",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Complaint"
-        },
         {
           "code": "CDPH-38",
           "category": "Unspecified Pest Code",
@@ -38273,8 +37987,8 @@
       "latestGrade": "Fail",
       "primaryCategory": "Roaches",
       "primaryCode": "CDPH-38",
-      "violationCount": 4,
-      "criticalCount": 4,
+      "violationCount": 3,
+      "criticalCount": 3,
       "violations": [
         {
           "code": "CDPH-38",
@@ -38291,17 +38005,6 @@
           "code": "CDPH-38",
           "category": "Roaches",
           "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: 6-501.12 OBSERVED INSECT CARCASSES THROUGHOUT THE FACILITY. INCLUDING IN SERVER STATION, IN DISH AREA ON FLOOR AROUND COOLERS AND EQUIPMENT, AND SMASHED UP AGAINST THE WALL NEAR DISH AREA. ALSO OBSERVED SEVERAL ROACHES IN TRAPS NEAR DISH MACHINE AND NEAR THE SERVER STATION IN THE DINING ROOM. INSTRUCTED TO REMOVE ALL IN...",
-          "criticalFlag": "Critical",
-          "inspectionDate": "2026-12-01",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "Canvass Re-Inspection"
-        },
-        {
-          "code": "CDPH-55",
-          "category": "Roaches",
-          "description": "55. PHYSICAL FACILITIES INSTALLED, MAINTAINED & CLEAN - Comments: 6-501.12 CLEAN THE FLOOR IN THE FOOD PREP AREA AND DISHWASHING AREAS BENEATH THE COOKING EQUIPMENT AND PREP COOLERS AND 3-COMPARTMENT SINK AND DISHWASHING MACHINE. CLEAN THE WALLS OF THE FOOD PREP AREA AND DISHWASHING AREA ESPECIALLY AROUND THE EXPOSED HAND WASHING SINK AT THE COOK'S LINE AND AREAS WHERE COCKR...",
           "criticalFlag": "Critical",
           "inspectionDate": "2026-12-01",
           "action": "Fail (Risk 1 (High))",
@@ -51595,20 +51298,9 @@
       "latestGrade": "Fail",
       "primaryCategory": "Insects & Rodents",
       "primaryCode": "CDPH-38",
-      "violationCount": 2,
+      "violationCount": 1,
       "criticalCount": 1,
       "violations": [
-        {
-          "code": "CDPH-38",
-          "category": "Unspecified Pest Code",
-          "description": "38. INSECTS, RODENTS, & ANIMALS NOT PRESENT - Comments: NO PEST CONTROL LOGBOOK OR CONTRACT WITH A LICENSED PEST CONTROL COMPANY. INSTRUCTED TO PROVIDE AND MAINTAIN.",
-          "criticalFlag": "Not Critical",
-          "inspectionDate": "2026-12-01",
-          "action": "Fail (Risk 1 (High))",
-          "score": null,
-          "grade": "Fail",
-          "inspectionType": "License"
-        },
         {
           "code": "CDPH-38",
           "category": "Insects & Rodents",
