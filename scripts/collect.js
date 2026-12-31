@@ -658,21 +658,35 @@ export function mergeRestaurantRecords(existingRecords, incomingRecords) {
   );
 }
 
-async function fetchSocrataJson(url, timeoutMs = 12000) {
-  const headers = { Accept: 'application/json' };
+async function fetchSocrataJson(url, timeoutMs = 25000, retries = 1) {
+  const headers = {
+    Accept: 'application/json',
+    'User-Agent': 'PestPing/1.0',
+  };
   if (process.env.NYC_OPEN_DATA_APP_TOKEN && url.includes('cityofnewyork.us')) {
     headers['X-App-Token'] = process.env.NYC_OPEN_DATA_APP_TOKEN;
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const res = await fetch(url, { headers, signal: controller.signal });
-  clearTimeout(timer);
-
-  if (!res.ok) {
-    throw new Error(`Open Data returned HTTP ${res.status} for ${url}`);
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { headers, signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) {
+        throw new Error(`Open Data returned HTTP ${res.status} for ${url}`);
+      }
+      return await res.json();
+    } catch (err) {
+      clearTimeout(timer);
+      lastErr = err;
+      if (attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+    }
   }
-  return res.json();
+  throw lastErr;
 }
 
 async function collectNycRegion(start) {
@@ -880,11 +894,62 @@ const isDirectRun =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isDirectRun) {
-  const latestSnapshot = await collectNycInspections(30);
+  let latestSnapshot = await collectNycInspections(30);
   const dataDir = path.resolve(process.cwd(), 'data');
   await fs.mkdir(dataDir, { recursive: true });
 
   const latestPath = path.join(dataDir, 'latest.json');
+  let prevLatestRecords = [];
+  try {
+    const rawPrevLatest = await fs.readFile(latestPath, 'utf8');
+    const parsedPrevLatest = JSON.parse(rawPrevLatest);
+    if (Array.isArray(parsedPrevLatest.records)) {
+      prevLatestRecords = parsedPrevLatest.records;
+    }
+  } catch {
+    prevLatestRecords = [];
+  }
+
+  // If any single region failed transiently, retain its rolling 30-day records from prior latest.json
+  const regionLabels = {
+    nyc: 'NYC DOHMH',
+    chicago: 'Chicago CDPH',
+    seattle: 'King County PH',
+    'ny-state': 'NY State DOH',
+  };
+  const missingRegions = Object.keys(regionLabels).filter(
+    (reg) => (latestSnapshot.regionCounts?.[reg] || 0) === 0
+  );
+  if (missingRegions.length > 0 && prevLatestRecords.length > 0) {
+    const cutoff = latestSnapshot.windowStart || new Date(Date.now() - 30 * 86400 * 1000).toISOString().slice(0, 10);
+    const carried = prevLatestRecords.filter(
+      (r) => missingRegions.includes(r.region || 'nyc') && r.latestInspectionDate >= cutoff
+    );
+    if (carried.length > 0) {
+      const combined = [...latestSnapshot.records, ...carried].sort((a, b) =>
+        b.latestInspectionDate.localeCompare(a.latestInspectionDate)
+      );
+      const sources = Array.from(
+        new Set(
+          [
+            ...latestSnapshot.source.split(' · ').filter(Boolean),
+            ...missingRegions
+              .filter((reg) => carried.some((r) => (r.region || 'nyc') === reg))
+              .map((reg) => `${regionLabels[reg]} (cached)`),
+          ]
+        )
+      );
+      latestSnapshot = buildSnapshotSummary(
+        combined,
+        latestSnapshot.date,
+        sources.join(' · '),
+        latestSnapshot.windowStart,
+        latestSnapshot.recordDate,
+        'data/latest.json'
+      );
+    }
+  }
+
   await fs.writeFile(latestPath, JSON.stringify(latestSnapshot, null, 2), 'utf8');
 
   const masterPath = path.join(dataDir, 'restaurants.json');
